@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, CircleAlert,
+  ArrowRight, ArrowUpRight, Briefcase, CalendarDays, Check, CheckCircle2, CircleAlert,
   ClipboardCheck, FileUp, Monitor, ShieldCheck, Smile, Sparkles, Stethoscope,
   UserRound, X, type LucideIcon,
 } from 'lucide-react';
@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import { ButtonLink } from '../components/Button';
 import { Seo } from '../components/Seo';
 import { StudioAreaExplorer } from '../components/StudioAreaExplorer';
-import { specialtyPresets, templates, type SiteProject } from '../data/studio';
+import { businessSocialPresets, businessSpecialtyPresets, specialtyPresets, templates, type SiteProject } from '../data/studio';
 import { useProjectLibrary } from '../hooks/useProjectLibrary';
 import { publicAsset } from '../lib/assets';
 import { reviewProject, type ProjectReview } from '../lib/projectReview';
@@ -23,6 +23,7 @@ type StudioChoice = {
   meta: string;
   available: boolean;
   to?: string;
+  ctaLabel: string;
   icon: LucideIcon;
 };
 
@@ -35,7 +36,19 @@ const studioChoices: StudioChoice[] = [
     meta: `${templates.length} modelos · ${specialtyPresets.length} especialidades · modo social`,
     available: true,
     to: '/medical',
+    ctaLabel: 'Entrar no Studio',
     icon: Stethoscope,
+  },
+  {
+    id: 'business',
+    name: 'Business Studio',
+    eyebrow: 'Negócios, serviços e presença',
+    description: 'Sites profissionais para restaurantes, estúdios, escritórios, lojas e autônomos de todos os setores.',
+    meta: `${templates.length} modelos · ${businessSpecialtyPresets.length + businessSocialPresets.length} setores · modo social`,
+    available: true,
+    to: '/business',
+    ctaLabel: 'Abrir o Business Studio',
+    icon: Briefcase,
   },
   {
     id: 'dental',
@@ -44,6 +57,7 @@ const studioChoices: StudioChoice[] = [
     description: 'Uma linha dedicada a dentistas e clínicas odontológicas, com uma identidade visual própria.',
     meta: 'Identidade editorial · foco em tratamentos',
     available: false,
+    ctaLabel: 'Entrar no Studio',
     icon: Smile,
   },
   {
@@ -53,9 +67,12 @@ const studioChoices: StudioChoice[] = [
     description: 'Bases para personal trainers e profissionais de bem-estar que querem uma presença digital marcante.',
     meta: 'Presença pessoal · WhatsApp e Instagram',
     available: false,
+    ctaLabel: 'Entrar no Studio',
     icon: UserRound,
   },
 ];
+
+const featuredStudios = new Set(['medical', 'business']);
 
 const reviewStatusLabels: Record<ProjectReview['status'], string> = {
   ready: 'Pronto para publicar',
@@ -78,6 +95,7 @@ function StudioMark() {
         <svg viewBox="0 0 44 44"><path d="M7 9h7l8 20 8-20h7L25 38h-6L7 9Z" fill="currentColor" /><path d="M22 21v12M16 27h12" stroke="var(--gold)" strokeWidth="2.2" strokeLinecap="round" /></svg>
       </div>
       <span className="studio-hub-orbit__label studio-hub-orbit__label--medical"><Stethoscope size={14} /> Medical</span>
+      <span className="studio-hub-orbit__label studio-hub-orbit__label--business"><Briefcase size={14} /> Business</span>
       <span className="studio-hub-orbit__label studio-hub-orbit__label--dental"><Smile size={14} /> Dental</span>
       <span className="studio-hub-orbit__label studio-hub-orbit__label--personal"><UserRound size={14} /> Personal</span>
       <span className="studio-hub-orbit__label studio-hub-orbit__label--systems"><CalendarDays size={14} /> Sistemas</span>
@@ -125,8 +143,8 @@ export function StudioHubPage() {
   return (
     <>
       <Seo
-        title="Central de Studios para saúde e bem-estar"
-        description="Escolha o Studio Vistanology ideal para o seu trabalho. Explore 15 áreas, 200 bases editáveis, Medical Studio disponível e Agenda & Contratos para organizar a operação."
+        title="Central de Studios para saúde, negócios e bem-estar"
+        description="Escolha o Studio Vistanology ideal para o seu trabalho. Medical e Business Studios disponíveis, explorador por área com centenas de bases editáveis, Dental e Personal em preparação e Agenda & Contratos para organizar a operação."
         path="/"
         brand="Vistanology Studios"
         schema={{ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Vistanology Studios', applicationCategory: 'DesignApplication', inLanguage: 'pt-BR' }}
@@ -152,30 +170,32 @@ export function StudioHubPage() {
         </div>
         <div className="container studio-hub-proof">
           <span><small>01</small> Medical disponível</span>
-          <span><small>02</small> Dental em preparação</span>
-          <span><small>03</small> Personal em preparação</span>
-          <span><small>04</small> Agenda & Contratos disponível</span>
+          <span><small>02</small> Business disponível</span>
+          <span><small>03</small> Dental em preparação</span>
+          <span><small>04</small> Personal em preparação</span>
+          <span><small>05</small> Agenda & Contratos disponível</span>
         </div>
       </section>
 
       <section className="section studio-hub-studios" id="studios">
         <div className="container">
           <div className="section-topline">
-            <div><p className="eyebrow">Escolha seu universo</p><h2>Um Studio para cada<br />forma de cuidar.</h2><p>Cada linha tem direção de arte, conteúdo e recursos próprios. Entre pelo caminho que combina com o seu trabalho.</p></div>
+            <div><p className="eyebrow">Escolha seu universo</p><h2>Um Studio para cada<br />forma de trabalhar.</h2><p>Cada linha tem direção de arte, conteúdo e recursos próprios. Entre pelo caminho que combina com o seu trabalho.</p></div>
             <span className="studio-library__hint"><Sparkles size={17} aria-hidden="true" /> Qualidade Vistanology em cada base</span>
           </div>
           <div className="studio-choice-grid">
             {studioChoices.map((studio, index) => {
               const Icon = studio.icon;
               return (
-                <article className={`studio-choice-card studio-choice-card--${studio.id}${studio.available ? '' : ' is-upcoming'}`} key={studio.id}>
+                <article className={`studio-choice-card studio-choice-card--${studio.id}${featuredStudios.has(studio.id) ? ' is-feature' : ''}${studio.available ? '' : ' is-upcoming'}`} key={studio.id}>
                   <div className="studio-choice-card__visual">
                     {studio.id === 'medical' && <img src={publicAsset('/images/photos/cardiologist.jpg')} alt="" />}
+                    {studio.id === 'business' && <img src={publicAsset('/images/business/business-arquitetura-01.jpg')} alt="" />}
                     <div className="studio-choice-card__visual-grid" />
                     <span className="studio-choice-card__number">0{index + 1}</span>
                     <span className={`studio-choice-card__status${studio.available ? ' is-available' : ''}`}>{studio.available ? 'Disponível' : 'Em preparação'}</span>
                     <div className="studio-choice-card__icon"><Icon size={30} strokeWidth={1.4} aria-hidden="true" /></div>
-                    {studio.id === 'medical' && <div className="studio-choice-card__seal"><Check size={14} aria-hidden="true" /> Pronto para criar</div>}
+                    {studio.available && <div className="studio-choice-card__seal"><Check size={14} aria-hidden="true" /> Pronto para criar</div>}
                   </div>
                   <div className="studio-choice-card__body">
                     <p className="eyebrow">{studio.eyebrow}</p>
@@ -183,7 +203,7 @@ export function StudioHubPage() {
                     <p>{studio.description}</p>
                     <small>{studio.meta}</small>
                     {studio.available ? (
-                      <Link className="button button--light button--full" to={studio.to!}>Entrar no Studio <ArrowUpRight size={16} aria-hidden="true" /></Link>
+                      <Link className="button button--light button--full" to={studio.to!}>{studio.ctaLabel} <ArrowUpRight size={16} aria-hidden="true" /></Link>
                     ) : (
                       <span className="studio-choice-card__soon">Em breve <ArrowRight size={16} aria-hidden="true" /></span>
                     )}

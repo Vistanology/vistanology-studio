@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { presetCategories, type PresetCategory, type SpecialtyPreset } from '../data/studio';
+import { presetCategories, type SpecialtyPreset } from '../data/studio';
 
 const PAGE_SIZE = 12;
 
-type CategoryCounts = Record<PresetCategory, number>;
+type CategoryOption = { id: string; label: string };
 
 function normalizeSearch(value: string) {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLocaleLowerCase('pt-BR');
 }
 
-export function usePresetCatalog<T extends SpecialtyPreset>(presets: T[], initialCategory: PresetCategory | 'all' = 'all') {
+export function usePresetCatalog<T extends SpecialtyPreset>(presets: T[], categories: CategoryOption[] = presetCategories, initialCategory = 'all') {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<PresetCategory | 'all'>(initialCategory);
+  const [category, setCategory] = useState(initialCategory);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => setCategory(initialCategory), [initialCategory]);
@@ -19,17 +19,17 @@ export function usePresetCatalog<T extends SpecialtyPreset>(presets: T[], initia
   const filteredPresets = useMemo(() => {
     const normalizedQuery = normalizeSearch(query);
     return presets.filter((preset) => {
-      const categoryLabel = presetCategories.find((item) => item.id === preset.category)?.label ?? '';
+      const categoryLabel = categories.find((item) => item.id === preset.category)?.label ?? '';
       const searchable = normalizeSearch([preset.name, preset.role, preset.clinicName, categoryLabel, ...preset.keywords].join(' '));
       return (category === 'all' || preset.category === category) && (!normalizedQuery || searchable.includes(normalizedQuery));
     });
-  }, [presets, query, category]);
+  }, [presets, query, category, categories]);
 
-  const categories = useMemo(() => presetCategories.filter((item) => presets.some((preset) => preset.category === item.id)), [presets]);
-  const categoryCounts = useMemo(() => Object.fromEntries(presetCategories.map((item) => [
+  const activeCategories = useMemo(() => categories.filter((item) => presets.some((preset) => preset.category === item.id)), [presets, categories]);
+  const categoryCounts = useMemo(() => Object.fromEntries(categories.map((item) => [
     item.id,
     presets.filter((preset) => preset.category === item.id).length,
-  ])) as CategoryCounts, [presets]);
+  ])) as Record<string, number>, [presets, categories]);
 
   useEffect(() => setVisibleCount(PAGE_SIZE), [query, category]);
 
@@ -41,7 +41,7 @@ export function usePresetCatalog<T extends SpecialtyPreset>(presets: T[], initia
     setQuery,
     category,
     setCategory,
-    categories,
+    categories: activeCategories,
     categoryCounts,
     filteredPresets,
     visiblePresets: filteredPresets.slice(0, visibleCount),

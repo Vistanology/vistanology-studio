@@ -28,9 +28,11 @@ export function generateSiteDocument(project: SiteProject) {
   const { social, phone, whatsapp, instagramUrl } = resolveSiteContacts(project);
   const monogram = professionalInitials(project.profile.doctorName || project.profile.clinicName) || 'V';
   const favicon = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="${project.theme.deep}"/><text x="32" y="41" text-anchor="middle" font-family="Georgia,serif" font-size="25" fill="#fff">${monogram}</text></svg>`)}`;
+  const businessSegment = project.segment === 'business';
+  const schemaType = social ? 'ProfessionalService' : businessSegment ? 'LocalBusiness' : 'MedicalBusiness';
   const schema = {
     '@context': 'https://schema.org',
-    '@type': social ? 'ProfessionalService' : 'MedicalBusiness',
+    '@type': schemaType,
     name: project.profile.clinicName || project.profile.doctorName,
     description,
     ...(image ? { image } : {}),

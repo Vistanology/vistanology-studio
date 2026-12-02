@@ -15,6 +15,7 @@ type ContentPanelProps = {
 export function ContentPanel({ project, onChange, onApplyPreset, onChoosePhoto, processingImage, imageError }: ContentPanelProps) {
   const preset = getSpecialtyPreset(project.profile.specialty, project.contactMode);
   const social = project.contactMode === 'social';
+  const business = project.segment === 'business';
   const whatsapp = normalizeWhatsapp(project.contact.whatsapp);
   const instagram = normalizeInstagram(project.contact.instagram);
   const whatsappInvalid = Boolean(project.contact.whatsapp.trim()) && !whatsapp;
@@ -38,14 +39,14 @@ export function ContentPanel({ project, onChange, onApplyPreset, onChoosePhoto, 
     <>
       <EditorGroup title="Profissional" description="Os dados que aparecem no topo e na apresentação.">
         <TextField label="Nome do profissional" value={project.profile.doctorName} onChange={(value) => updateProfile('doctorName', value)} />
-        <TextField label="Cargo" value={project.profile.role} onChange={(value) => updateProfile('role', value)} placeholder={social ? 'Ex.: Personal trainer' : 'Ex.: Cardiologista'} />
-        <TextField label="Nome da clínica ou marca" value={project.profile.clinicName} onChange={(value) => updateProfile('clinicName', value)} help={social ? 'Opcional. Se ficar vazio, o site usa o nome do profissional.' : undefined} />
-        <TextField label={social ? 'Profissão ou especialidade' : 'Especialidade'} value={project.profile.specialty} onChange={(value) => updateProfile('specialty', value)} list="specialty-options" help="Escolha uma sugestão ou digite qualquer área de atuação." />
+        <TextField label="Cargo" value={project.profile.role} onChange={(value) => updateProfile('role', value)} placeholder={business ? 'Ex.: Chef de cozinha' : social ? 'Ex.: Personal trainer' : 'Ex.: Cardiologista'} />
+        <TextField label={business ? 'Nome da marca ou estúdio' : 'Nome da clínica ou marca'} value={project.profile.clinicName} onChange={(value) => updateProfile('clinicName', value)} help={social ? 'Opcional. Se ficar vazio, o site usa o nome do profissional.' : undefined} />
+        <TextField label={social ? 'Profissão ou especialidade' : business ? 'Serviço ou área de atuação' : 'Especialidade'} value={project.profile.specialty} onChange={(value) => updateProfile('specialty', value)} list="specialty-options" help="Escolha uma sugestão ou digite qualquer área de atuação." />
         <datalist id="specialty-options">{projectPresets.map((item) => <option key={item.id} value={item.name} />)}</datalist>
         {preset && <button className="editor-helper-button" type="button" onClick={onApplyPreset}><RotateCcw size={15} aria-hidden="true" /> Aplicar sugestões de {preset.name}</button>}
       </EditorGroup>
 
-      <EditorGroup title="Foto principal" description="Use um retrato vertical ou uma imagem clínica de boa qualidade.">
+      <EditorGroup title="Foto principal" description={business ? 'Use um retrato vertical ou uma imagem do seu trabalho, de boa qualidade.' : 'Use um retrato vertical ou uma imagem clínica de boa qualidade.'}>
         <div className="editor-photo">
           <img src={project.profile.photo} alt="Prévia da foto principal" />
           <div><strong>Foto do profissional</strong><small>JPG, PNG ou WebP · até 12 MB</small><button className="button button--secondary button--small" type="button" onClick={onChoosePhoto} disabled={processingImage}>{processingImage ? <LoaderCircle className="spin" size={15} aria-hidden="true" /> : <ImagePlus size={15} aria-hidden="true" />} Trocar foto</button></div>
@@ -68,7 +69,7 @@ export function ContentPanel({ project, onChange, onApplyPreset, onChoosePhoto, 
             <TextField label="Descrição" value={service.description} onChange={(value) => updateService(service.id, 'description', value)} multiline />
           </EditorRepeatable>
         ))}
-        <button className="editor-add-button" type="button" onClick={() => updateContent('services', [...project.content.services, { id: crypto.randomUUID(), title: 'Novo serviço', description: social ? 'Descreva como este atendimento ajuda o cliente.' : 'Descreva como este atendimento ajuda o paciente.' }])}><Plus size={16} aria-hidden="true" /> Adicionar serviço</button>
+        <button className="editor-add-button" type="button" onClick={() => updateContent('services', [...project.content.services, { id: crypto.randomUUID(), title: 'Novo serviço', description: social || business ? 'Descreva como este atendimento ajuda o cliente.' : 'Descreva como este atendimento ajuda o paciente.' }])}><Plus size={16} aria-hidden="true" /> Adicionar serviço</button>
       </EditorGroup>
 
       <EditorGroup title="Diferenciais" description="Uma faixa de confiança logo após a apresentação. Evite promessas de resultado.">

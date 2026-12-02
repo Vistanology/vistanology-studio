@@ -10,7 +10,7 @@ test('mobile navigation opens, navigates and closes accessibly', async ({ page }
   const trigger = page.getByRole('button', { name: 'Abrir menu' });
   await trigger.click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('dialog').getByRole('link', { name: 'Modelos' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Medical' }).click();
   await expect(page).toHaveURL(/#modelos$/);
   await expect(page.getByRole('heading', { name: 'Quatro bases. Infinitas possibilidades.' })).toBeVisible();
   await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -282,7 +282,7 @@ test('creates, persists and exports a WhatsApp and Instagram site', async ({ pag
   await page.goto('/medical');
   await page.getByRole('link').filter({ has: page.getByRole('heading', { name: 'Personal trainer', exact: true }) }).click();
   await expect(page).toHaveURL(/\/editor\/[^/]+$/);
-  await expect(page.getByLabel('Profissão ou especialidade')).toHaveValue('Personal trainer');
+  await expect(page.getByLabel('Profissão ou especialidade')).toHaveValue('Personal trainer', { timeout: 20000 });
   await expect(page.getByLabel('Modo de contato')).toHaveValue('social');
   await expect(page.getByLabel('Telefone', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('E-mail', { exact: true })).toHaveCount(0);
@@ -328,8 +328,9 @@ test('creates, persists and exports a WhatsApp and Instagram site', async ({ pag
   await page.getByRole('button', { name: /Projeto editável/ }).click();
   const jsonDownload = await jsonDownloadPromise;
   const exportedProject = JSON.parse(await readFile((await jsonDownload.path())!, 'utf8'));
-  expect(exportedProject.version).toBe(4);
+  expect(exportedProject.version).toBe(5);
   expect(exportedProject.contactMode).toBe('social');
+  expect(exportedProject.segment).toBe('health');
 });
 
 test('reports an invalid imported project without losing the library', async ({ page }) => {

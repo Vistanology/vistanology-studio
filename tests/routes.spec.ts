@@ -4,6 +4,7 @@ import { publicRoutes } from '../src/lib/publicRoutes';
 const headings: Record<(typeof publicRoutes)[number], RegExp> = {
   '/': /Escolha o seu/,
   '/medical': /Seu próximo site de saúde/,
+  '/business': /Seu negócio merece um site/,
   '/creditos': /Créditos, fontes/,
   '/privacidade': /Seus projetos ficam no seu navegador/,
 };

@@ -6,8 +6,8 @@ import { Logo } from './Logo';
 const navigation = [
   { to: '/', label: 'Studios' },
   { to: '/#areas', label: 'Áreas' },
-  { to: '/medical#modelos', label: 'Modelos' },
-  { to: '/medical#especialidades', label: 'Especialidades' },
+  { to: '/medical#modelos', label: 'Medical' },
+  { to: '/business', label: 'Negócios' },
   { to: '/sistemas/agenda-contratos', label: 'Sistemas' },
   { to: '/#projetos', label: 'Meus projetos' },
 ];

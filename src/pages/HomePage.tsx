@@ -43,9 +43,10 @@ export function HomePage() {
   const [searchParams] = useSearchParams();
   const requestedArea = searchParams.get('area');
   const initialArea = presetCategories.find((category) => category.id === requestedArea)?.id ?? 'all';
-  const specialtyCatalog = usePresetCatalog(specialtyPresets, initialArea);
-  const socialCatalog = usePresetCatalog(socialProfessionPresets, initialArea);
-  const { projects, fileInput, error: importError, importFile, remove, duplicate } = useProjectLibrary();
+  const specialtyCatalog = usePresetCatalog(specialtyPresets, presetCategories, initialArea);
+  const socialCatalog = usePresetCatalog(socialProfessionPresets, presetCategories, initialArea);
+  const { projects: allProjects, fileInput, error: importError, importFile, remove, duplicate } = useProjectLibrary();
+  const projects = allProjects.filter((project) => project.segment !== 'business');
 
   return (
     <>

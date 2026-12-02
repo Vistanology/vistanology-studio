@@ -1,28 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { reviewProject } from '../lib/projectReview';
-import { applySpecialtyPreset, createDefaultAppearance, createProject, getSpecialtyPreset, presetCategories, projectPresets, socialProfessionPresets, specialtyPresets, templates } from './studio';
+import { applySpecialtyPreset, businessPresetCategories, businessPresets, businessSocialPresets, businessSpecialtyPresets, createDefaultAppearance, createProject, getSpecialtyPreset, healthPresets, presetCategories, projectPresets, socialProfessionPresets, specialtyPresets, templates } from './studio';
 
 describe('medical studio data', () => {
-  it('provides four reusable templates and two hundred categorized profession presets', () => {
+  it('provides reusable templates and categorized profession presets across health and business', () => {
     expect(templates.map((template) => template.id)).toEqual(['editorial', 'clinical', 'impact', 'minimal']);
     expect(specialtyPresets).toHaveLength(120);
     expect(socialProfessionPresets).toHaveLength(80);
-    expect(projectPresets).toHaveLength(200);
-    expect(new Set(projectPresets.map((preset) => preset.id)).size).toBe(200);
+    expect(healthPresets).toHaveLength(200);
+    expect(businessSpecialtyPresets).toHaveLength(24);
+    expect(businessSocialPresets).toHaveLength(12);
+    expect(businessPresets).toHaveLength(36);
+    expect(projectPresets).toHaveLength(236);
+    expect(new Set(projectPresets.map((preset) => preset.id)).size).toBe(236);
     expect(presetCategories).toHaveLength(15);
+    expect(businessPresetCategories).toHaveLength(12);
   });
 
   it('keeps catalog identities distinct and every preset searchable by category', () => {
-    const categoryIds = new Set(presetCategories.map((category) => category.id));
+    const healthCategoryIds = new Set(presetCategories.map((category) => category.id));
+    const allCategoryIds = new Set([...healthCategoryIds, ...businessPresetCategories.map((category) => category.id)]);
     const normalizedNames = projectPresets.map((preset) => preset.doctorName.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR'));
     expect(new Set(normalizedNames).size).toBe(projectPresets.length);
     for (const presets of [specialtyPresets, socialProfessionPresets]) {
       const professionNames = presets.map((preset) => preset.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR'));
       expect(new Set(professionNames).size).toBe(presets.length);
-      expect(new Set(presets.map((preset) => preset.category))).toEqual(categoryIds);
+      expect(new Set(presets.map((preset) => preset.category))).toEqual(healthCategoryIds);
     }
     projectPresets.forEach((preset) => {
-      expect(categoryIds.has(preset.category)).toBe(true);
+      expect(allCategoryIds.has(preset.category)).toBe(true);
       expect(preset.keywords.length).toBeGreaterThanOrEqual(2);
       expect(preset.keywords.every((keyword) => keyword.trim().length >= 3)).toBe(true);
     });
@@ -46,7 +52,7 @@ describe('medical studio data', () => {
 
   it('creates a complete editable project with unique identifiers', () => {
     const project = createProject('minimal', 'pediatria');
-    expect(project.version).toBe(4);
+    expect(project.version).toBe(5);
     expect(project.contactMode).toBe('complete');
     expect(project.templateId).toBe('minimal');
     expect(project.profile.specialty).toBe('Pediatria');
@@ -62,7 +68,7 @@ describe('medical studio data', () => {
 
   it('creates a social project with only WhatsApp and Instagram contacts', () => {
     const project = createProject('minimal', 'personal-trainer');
-    expect(project.version).toBe(4);
+    expect(project.version).toBe(5);
     expect(project.contactMode).toBe('social');
     expect(project.name).toBe('Novo site social — Personal trainer');
     expect(project.profile.doctorName).toBe('Rafa Moura');
@@ -121,5 +127,18 @@ describe('medical studio data', () => {
   it('keeps the current project when a preset does not exist', () => {
     const project = createProject();
     expect(applySpecialtyPreset(project, 'area-inexistente')).toBe(project);
+  });
+
+  it('creates business-segment projects with commercial defaults', () => {
+    const project = createProject('editorial', 'neg-restaurante-autoral');
+    expect(project.version).toBe(5);
+    expect(project.segment).toBe('business');
+    expect(project.contactMode).toBe('complete');
+    expect(project.content.primaryCta).toBe('Solicitar proposta');
+    expect(project.content.highlights.length).toBeGreaterThanOrEqual(3);
+    expect(reviewProject(project).score).toBe(85);
+    const social = createProject('minimal', 'neg-chef-em-casa-social');
+    expect(social.segment).toBe('business');
+    expect(social.contactMode).toBe('social');
   });
 });

@@ -54,4 +54,13 @@ describe('application routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /seu próximo site de saúde/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Quatro bases. Infinitas possibilidades.' })).toBeInTheDocument();
   });
+
+  it('links the business studio from the hub and renders it at /business', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: /escolha o seu ponto de partida/i }, { timeout: 5000 });
+    expect(screen.getByRole('link', { name: /abrir o business studio/i })).toHaveAttribute('href', '/business');
+    window.history.pushState({}, '', '/business');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: /seu negócio merece um site à altura/i }, { timeout: 5000 })).toBeInTheDocument();
+  });
 });

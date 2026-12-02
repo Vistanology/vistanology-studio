@@ -76,6 +76,7 @@ export function EditorPage() {
   }, [restoredNotice]);
 
   const previewDocument = useMemo(() => project ? generateSiteDocument(project) : '', [project]);
+  const business = project?.segment === 'business';
 
   if (!project) {
     return (
@@ -83,7 +84,7 @@ export function EditorPage() {
         <Logo />
         <h1>Projeto não encontrado.</h1>
         <p>Ele pode ter sido excluído ou pertence a outro navegador.</p>
-        <Link className="button button--primary" to="/medical">Voltar ao Medical Studio</Link>
+        <Link className="button button--primary" to="/">Voltar aos Studios</Link>
       </div>
     );
   }
@@ -202,7 +203,7 @@ export function EditorPage() {
 
   return (
     <>
-      <Seo title="Editor de site médico" description="Edite conteúdo, identidade, SEO e contatos do seu site médico." path={`/editor/${project.id}`} noIndex />
+      <Seo title={business ? 'Editor de site para negócios' : 'Editor de site médico'} description={business ? 'Edite conteúdo, identidade, SEO e contatos do seu site profissional.' : 'Edite conteúdo, identidade, SEO e contatos do seu site médico.'} path={`/editor/${project.id}`} noIndex />
       <div className="medical-editor">
         <header className="editor-topbar">
           <div className="editor-topbar__brand"><Logo compact /><span className="editor-topbar__divider" /><input aria-label="Nome do projeto" value={project.name} onChange={(event) => update({ name: event.target.value })} /></div>
@@ -271,7 +272,7 @@ export function EditorPage() {
             </div>
             <div className="editor-preview__stage">
               <div className={`editor-preview__frame editor-preview__frame--${device}`}>
-                <iframe ref={previewFrameRef} title="Prévia ao vivo do site médico" srcDoc={previewDocument} onLoad={handlePreviewLoad} />
+                <iframe ref={previewFrameRef} title={business ? 'Prévia ao vivo do site' : 'Prévia ao vivo do site médico'} srcDoc={previewDocument} onLoad={handlePreviewLoad} />
               </div>
             </div>
           </section>

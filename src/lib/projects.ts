@@ -201,7 +201,7 @@ export function duplicateProject(project: SiteProject): SiteProject {
 
 export function importProject(text: string): SiteProject {
   const parsed = parseProject(JSON.parse(text) as unknown);
-  if (!parsed) throw new Error('Este arquivo não é um projeto válido do Medical Studio.');
+  if (!parsed) throw new Error('Este arquivo não é um projeto válido do Vistanology Studio.');
   const now = new Date().toISOString();
   return {
     ...parsed,

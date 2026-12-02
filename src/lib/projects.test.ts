@@ -66,7 +66,7 @@ describe('local projects', () => {
       sections: { services: true, about: true, faq: true, contact: true },
     };
     const migrated = importProject(JSON.stringify(legacy));
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     expect(migrated.contactMode).toBe('complete');
     expect(migrated.appearance).toEqual(current.appearance);
     expect(migrated.content.highlights).toHaveLength(4);
@@ -79,7 +79,7 @@ describe('local projects', () => {
     const current = createProject('minimal', 'personal-trainer');
     const legacy = { ...current, version: 2, appearance: undefined, contactMode: 'social' };
     const migrated = importProject(JSON.stringify(legacy));
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     expect(migrated.contactMode).toBe('complete');
     expect(migrated.appearance).toEqual(current.appearance);
     expect(migrated.profile.doctorName).toBe(current.profile.doctorName);

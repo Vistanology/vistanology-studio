@@ -58,12 +58,13 @@ function isValidDate(value: string) {
 }
 
 export function parseProject(value: unknown): SiteProject | undefined {
-  if (!isRecord(value) || ![1, 2, 3, 4].includes(value.version as number)) return undefined;
+  if (!isRecord(value) || ![1, 2, 3, 4, 5].includes(value.version as number)) return undefined;
   if (typeof value.id !== 'string' || typeof value.name !== 'string') return undefined;
   if (typeof value.createdAt !== 'string' || typeof value.updatedAt !== 'string') return undefined;
   if (!isValidDate(value.createdAt) || !isValidDate(value.updatedAt)) return undefined;
   if (!templates.some((template) => template.id === value.templateId)) return undefined;
-  if ((value.version === 3 || value.version === 4) && value.contactMode !== 'complete' && value.contactMode !== 'social') return undefined;
+  if ((value.version === 3 || value.version === 4 || value.version === 5) && value.contactMode !== 'complete' && value.contactMode !== 'social') return undefined;
+  if (value.segment !== undefined && value.segment !== 'health' && value.segment !== 'business') return undefined;
 
   const profile = readStrings(value.profile, ['doctorName', 'role', 'clinicName', 'specialty', 'photo', 'photoAlt']);
   const content = readStrings(value.content, ['tagline', 'heroTitle', 'heroDescription', 'primaryCta', 'aboutTitle', 'aboutText']);
@@ -75,7 +76,7 @@ export function parseProject(value: unknown): SiteProject | undefined {
   if (value.seo !== undefined && !seo) return undefined;
   if (![theme.accent, theme.deep, theme.soft].every((color) => /^#[0-9a-f]{6}$/i.test(color))) return undefined;
   const templateId = value.templateId as SiteProject['templateId'];
-  const appearance = readAppearance(value.appearance) ?? (value.version === 4 ? undefined : createDefaultAppearance(templateId));
+  const appearance = readAppearance(value.appearance) ?? ((value.version === 4 || value.version === 5) ? undefined : createDefaultAppearance(templateId));
   if (!appearance) return undefined;
 
   const rawContent = value.content as Record<string, unknown>;
@@ -89,14 +90,17 @@ export function parseProject(value: unknown): SiteProject | undefined {
     if (rawSections[key] !== undefined && typeof rawSections[key] !== 'boolean') return undefined;
   }
 
+  const segment = value.segment === 'business' ? 'business' : 'health';
+
   return {
-    version: 4,
+    version: 5,
     id: value.id,
     name: value.name,
     templateId,
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
-    contactMode: (value.version === 3 || value.version === 4) && value.contactMode === 'social' ? 'social' : 'complete',
+    contactMode: (value.version === 3 || value.version === 4 || value.version === 5) && value.contactMode === 'social' ? 'social' : 'complete',
+    segment,
     profile: {
       doctorName: profile.doctorName,
       role: profile.role,
@@ -114,7 +118,7 @@ export function parseProject(value: unknown): SiteProject | undefined {
       aboutText: content.aboutText,
       services: rawContent.services,
       faqs: rawContent.faqs,
-      highlights: (rawContent.highlights as Highlight[] | undefined) ?? createDefaultHighlights(),
+      highlights: (rawContent.highlights as Highlight[] | undefined) ?? createDefaultHighlights(segment),
     },
     contact: {
       phone: contact.phone,

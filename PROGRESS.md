@@ -1,18 +1,18 @@
 # Vistanology Medical Studio — Progresso
 
-Última atualização: 30/11/2026.
+Última atualização: 02/12/2026.
 
 ## Estado atual
 
-O Vistanology Medical Studio está completo e validado localmente como uma ferramenta reutilizável para criar sites de profissionais e clínicas da área da saúde. Não é a página institucional da Vistanology nem um portfólio fixo de demonstrações: é uma biblioteca de bases editáveis com prévia ao vivo, recursos de conversão e exportação.
+O ecossistema Vistanology Studios reúne agora dois estúdios completos de criação de sites — **Medical Studio** (saúde e bem-estar) e **Business Studio** (negócios, serviços e autônomos) — além do **Agenda & Contratos**. Cada projeto carrega um `segment` (`health` ou `business`, schema versão 5), e todo o catálogo, o editor, a prévia, a revisão e a exportação se adaptam ao segmento escolhido. Projetos antigos migram automaticamente para `health`.
 
 Além dos sites médicos completos, o Studio possui um modo de contato social para profissionais autônomos que atendem somente por WhatsApp e Instagram. Nesse modo, telefone fixo, e-mail e endereço ficam ocultos no editor e no site gerado, sem apagar dados previamente preenchidos.
 
-A biblioteca reúne 200 bases prontas para edição — 120 médicas e 80 de saúde, bem-estar e cuidado — com conteúdo fictício específico por profissão e quatro modelos visuais. Os dois catálogos têm busca sem distinção de acentos, filtros por quinze áreas, contagem de resultados, estado vazio e revelação progressiva de 12 itens por lote. Cada projeto permite combinar estrutura do hero, formato da fotografia, apresentação dos serviços e badge opcional; essas escolhas aparecem na prévia, persistem no navegador e são preservadas na exportação HTML e JSON.
+A biblioteca reúne 236 bases prontas para edição: 200 de saúde (120 médicas completas e 80 de contato social) em quinze áreas, e 36 de negócios (24 bases completas e 12 serviços sociais) em doze setores — gastronomia, arquitetura, advocacia, educação, tecnologia, moda, beleza, fotografia, eventos, imóveis, pet e automotivo. Todo o conteúdo é fictício e específico por profissão, com quatro modelos visuais compartilhados. Os dois catálogos têm busca sem distinção de acentos, filtros por área/setor, contagem de resultados, estado vazio e revelação progressiva de 12 itens por lote. Cada projeto permite combinar estrutura do hero, formato da fotografia, apresentação dos serviços e badge opcional; essas escolhas aparecem na prévia, persistem no navegador e são preservadas na exportação HTML e JSON.
 
 O workspace também inclui o **Vistanology Agenda & Contratos**, um MVP comercial local com clientes, agenda de reuniões, propostas, modelos de contrato, agendamento público e aceite digital demonstrativo. Todos os dados são fictícios e permanecem no navegador; não há backend, autenticação, notificações, integração com calendário ou assinatura eletrônica certificada.
 
-A **Central Vistanology Studios** está pronta em `/`, com Medical Studio disponível, Dental Studio e Personal Studio em preparação e acesso ao Agenda & Contratos. A central apresenta os projetos salvos, calcula uma revisão objetiva de prontidão, abre diretamente o ponto correspondente no editor e oferece um explorador interativo das quinze áreas do catálogo, com bases de exemplo e links diretos para criação ou filtragem. Essa versão está validada localmente; a publicação remota continua na versão anterior até uma nova autorização explícita.
+A **Central Vistanology Studios** está pronta em `/`, com Medical Studio e Business Studio disponíveis, Dental Studio e Personal Studio em preparação e acesso ao Agenda & Contratos. A central apresenta os projetos salvos, calcula uma revisão objetiva de prontidão, abre diretamente o ponto correspondente no editor e oferece um explorador interativo de áreas com alternância entre os segmentos Saúde e Negócios, bases de exemplo e links diretos para criação ou filtragem. Essa versão está validada localmente; a publicação remota continua na versão anterior até uma nova autorização explícita.
 
 O projeto está publicado em https://vistanology.github.io/vistanology-medical-studio/ pelo GitHub Pages, com o build estático no branch `gh-pages`. O código-fonte está em https://github.com/Vistanology/vistanology-medical-studio na branch `main`. Nenhum domínio personalizado ou DNS foi configurado.
 
@@ -58,6 +58,15 @@ O projeto está publicado em https://vistanology.github.io/vistanology-medical-s
 - Score de 0–100, status de pronto, atenção ou incompleto, issues críticos e recomendados, e resumo dos pontos pendentes.
 - Modal acessível com fechamento por Escape e links que abrem a aba correta do editor por `?aba=seo`.
 - Órbita CSS, cartões editoriais assimétricos, glass hairlines e movimento discreto com suporte a `prefers-reduced-motion`.
+
+### Business Studio
+
+- Estúdio completo em `/business` para negócios, serviços e autônomos fora da saúde, com a mesma qualidade visual e de código do Medical Studio.
+- Fábrica de presets própria e determinística (`businessPresetFactory.ts`) com copy comercial, paletas navy seguras para AA e identidades fictícias independentes do catálogo de saúde.
+- Vinte e quatro bases completas (duas por setor) e doze serviços sociais, cobrindo gastronomia, arquitetura, advocacia, educação, tecnologia, moda, beleza, fotografia, eventos, imóveis, pet e automotivo.
+- Doze setores navegáveis com filtros, busca sem acentos e exemplos fictícios; links compartilháveis como `/business?area=gastronomia#servicos`.
+- Editor, prévia, revisão de prontidão e exportação adaptados ao segmento: rótulos de conteúdo, CTA padrão “Solicitar proposta”, JSON-LD `LocalBusiness` (ou `ProfessionalService` no modo social) e textos do site gerado sem vocabulário clínico.
+- Vinte e quatro fotografias reais otimizadas (JPEG ~2,7 MB no total) em `public/images/business/`, mantendo os PNGs brutos fora do controle de versão.
 
 ### Agenda & Contratos
 

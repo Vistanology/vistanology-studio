@@ -29,6 +29,8 @@ function resolveSocialFaqAnswer(answer: string, hasWhatsapp: boolean, hasInstagr
 
 export function GeneratedSite({ project, embedded = false }: { project: SiteProject; embedded?: boolean }) {
   const { profile, content, contact, sections, theme, appearance } = project;
+  const business = project.segment === 'business';
+  const noun = business ? 'trabalho' : 'atendimento';
   const { social, instagram, whatsappUrl, phoneUrl, instagramUrl, contactUrl } = resolveSiteContacts(project);
   const brand = profile.clinicName || profile.doctorName;
   const primaryUrl = contactUrl || (sections.contact ? '#contato' : '#inicio');
@@ -36,9 +38,9 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
   const socialChannels = [whatsappUrl ? 'WhatsApp' : '', instagramUrl ? 'Instagram' : ''].filter(Boolean);
   const contactDescription = social
     ? socialChannels.length > 0
-      ? `Chame ${brand} no ${socialChannels.join(' ou ')} para entender o atendimento e esclarecer suas dúvidas.`
-      : `Conheça ${brand} e saiba mais sobre o atendimento. Os canais de contato estão em edição.`
-    : `Fale com ${brand} para entender o atendimento e esclarecer suas dúvidas.`;
+      ? `Chame ${brand} no ${socialChannels.join(' ou ')} para entender o ${noun} e esclarecer suas dúvidas.`
+      : `Conheça ${brand} e saiba mais sobre o ${noun}. Os canais de contato estão em edição.`
+    : `Fale com ${brand} para entender o ${noun} e esclarecer suas dúvidas.`;
   const floatingUrl = contactUrl;
   const hasContactDetails = Boolean(whatsappUrl || phoneUrl || instagramUrl || (social ? contact.city : contact.email || contact.address));
   const floatingKind = whatsappUrl ? 'whatsapp' : instagramUrl ? 'instagram' : 'phone';
@@ -126,9 +128,9 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
           <section className="gs-section" id="servicos" aria-labelledby="services-title">
             <div className="gs-shell">
               <div className="gs-section__heading">
-                <p className="gs-kicker">Áreas de atendimento</p>
+                <p className="gs-kicker">{business ? 'O que fazemos' : 'Áreas de atendimento'}</p>
                 <h2 id="services-title">Como posso ajudar você.</h2>
-                <p>Conheça os principais serviços e encontre o cuidado que faz sentido para o seu momento.</p>
+                <p>{business ? 'Conheça os principais serviços e encontre a solução que faz sentido para o seu objetivo.' : 'Conheça os principais serviços e encontre o cuidado que faz sentido para o seu momento.'}</p>
               </div>
               <div className="gs-services">
                 {content.services.map((service, index) => (

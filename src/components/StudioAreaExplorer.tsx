@@ -1,13 +1,16 @@
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, Baby, Brain, Briefcase, ClipboardCheck, Dumbbell,
-  Flower2, Heart, HeartHandshake, Leaf, MessageCircle, Microscope, Moon,
-  Sparkles, Stethoscope, Users, type LucideIcon,
+  ArrowRight, ArrowUpRight, Baby, Brain, Briefcase, Building2, Camera, ChefHat,
+  ClipboardCheck, Code, Dumbbell, Flower2, GraduationCap, Heart, HeartHandshake,
+  Leaf, MessageCircle, Microscope, Moon, PawPrint, PenTool,
+  Scale, Shirt, Sparkles, Stethoscope, Users, Wand2, Car, PartyPopper,
+  type LucideIcon,
 } from 'lucide-react';
 import {
+  businessPresetCategories, businessSocialPresets, businessSpecialtyPresets,
   presetCategories, socialProfessionPresets, specialtyPresets,
-  type PresetCategory, type SpecialtyPreset,
+  type BusinessCategory, type PresetCategory, type SpecialtyPreset,
 } from '../data/studio';
 
 const areaIcons: Record<PresetCategory, LucideIcon> = {
@@ -28,9 +31,32 @@ const areaIcons: Record<PresetCategory, LucideIcon> = {
   'ciencia-pesquisa': Microscope,
 };
 
-const areas = presetCategories.map((category) => {
+const businessAreaIcons: Record<BusinessCategory, LucideIcon> = {
+  gastronomia: ChefHat,
+  arquitetura: PenTool,
+  advocacia: Scale,
+  educacao: GraduationCap,
+  tecnologia: Code,
+  moda: Shirt,
+  beleza: Wand2,
+  fotografia: Camera,
+  eventos: PartyPopper,
+  imoveis: Building2,
+  pet: PawPrint,
+  automotivo: Car,
+};
+
+type SegmentKey = 'health' | 'business';
+
+const healthAreas = presetCategories.map((category) => {
   const medical = specialtyPresets.filter((preset) => preset.category === category.id);
   const social = socialProfessionPresets.filter((preset) => preset.category === category.id);
+  return { ...category, medical, social, total: medical.length + social.length };
+});
+
+const businessAreas = businessPresetCategories.map((category) => {
+  const medical = businessSpecialtyPresets.filter((preset) => preset.category === category.id);
+  const social = businessSocialPresets.filter((preset) => preset.category === category.id);
   return { ...category, medical, social, total: medical.length + social.length };
 });
 
@@ -40,7 +66,7 @@ function AreaSample({ preset, social }: { preset: SpecialtyPreset; social: boole
       className="studio-area-sample"
       to={social
         ? `/editor/novo?template=minimal&profissao=${preset.id}&modo=social`
-        : `/editor/novo?template=editorial&especialidade=${preset.id}`}
+        : `/editor/novo?template=editorial&profissao=${preset.id}`}
       style={{ '--area-accent': preset.theme.accent } as CSSProperties}
     >
       <img src={preset.photo} alt="" loading="lazy" />
@@ -55,12 +81,22 @@ function AreaSample({ preset, social }: { preset: SpecialtyPreset; social: boole
 }
 
 export function StudioAreaExplorer() {
-  const [selectedId, setSelectedId] = useState<PresetCategory>('clinica-geral');
+  const [segment, setSegment] = useState<SegmentKey>('health');
+  const [healthId, setHealthId] = useState<PresetCategory>('clinica-geral');
+  const [businessId, setBusinessId] = useState<BusinessCategory>('gastronomia');
+
+  const isHealth = segment === 'health';
+  const areas = isHealth ? healthAreas : businessAreas;
+  const icons = isHealth ? areaIcons : businessAreaIcons;
+  const selectedId = isHealth ? healthId : businessId;
+  const setSelectedId = (id: string) => (isHealth ? setHealthId(id as PresetCategory) : setBusinessId(id as BusinessCategory));
   const selected = areas.find((area) => area.id === selectedId) ?? areas[0];
+  const studioPath = isHealth ? '/medical' : '/business';
   const samples = [
     ...selected.medical.slice(0, 3).map((preset) => ({ preset, social: false })),
     ...selected.social.slice(0, 3).map((preset) => ({ preset, social: true })),
   ];
+  const totalCount = areas.reduce((sum, area) => sum + area.total, 0);
 
   return (
     <section className="section studio-areas" id="areas" aria-labelledby="studio-areas-title">
@@ -69,9 +105,17 @@ export function StudioAreaExplorer() {
           <div>
             <p className="eyebrow">Catálogo por área</p>
             <h2 id="studio-areas-title">Escolha a área.<br />A base já vem pronta.</h2>
-            <p>Explore as quinze áreas de saúde e bem-estar do Studio. Veja exemplos fictícios, entre no catálogo filtrado ou crie um projeto direto daqui.</p>
+            <p>{isHealth
+              ? 'Explore as quinze áreas de saúde e bem-estar do Studio. Veja exemplos fictícios, entre no catálogo filtrado ou crie um projeto direto daqui.'
+              : 'Explore os setores de negócios e serviços do Studio. Veja exemplos fictícios, entre no catálogo filtrado ou crie um projeto direto daqui.'}</p>
           </div>
-          <span className="studio-library__hint"><Sparkles size={17} aria-hidden="true" /> 15 áreas · 200 bases editáveis</span>
+          <div className="studio-areas__head-actions">
+            <div className="studio-areas__toggle" role="group" aria-label="Escolher segmento do catálogo">
+              <button type="button" className={isHealth ? 'is-active' : ''} aria-pressed={isHealth} onClick={() => setSegment('health')}><Stethoscope size={16} aria-hidden="true" /> Saúde</button>
+              <button type="button" className={!isHealth ? 'is-active' : ''} aria-pressed={!isHealth} onClick={() => setSegment('business')}><Briefcase size={16} aria-hidden="true" /> Negócios</button>
+            </div>
+            <span className="studio-library__hint"><Sparkles size={17} aria-hidden="true" /> {areas.length} {isHealth ? 'áreas' : 'setores'} · {totalCount} bases editáveis</span>
+          </div>
         </div>
 
         <div className="studio-areas__layout">
@@ -82,7 +126,7 @@ export function StudioAreaExplorer() {
             </div>
             <div className="studio-areas__options" role="group" aria-label="Escolher área de atuação">
               {areas.map((area) => {
-                const Icon = areaIcons[area.id];
+                const Icon = icons[area.id as keyof typeof icons];
                 return (
                   <button
                     className={`studio-area-option${area.id === selected.id ? ' is-active' : ''}`}
@@ -109,8 +153,8 @@ export function StudioAreaExplorer() {
             </header>
 
             <div className="studio-areas__breakdown">
-              <span><Stethoscope size={16} aria-hidden="true" /> {selected.medical.length} {selected.medical.length === 1 ? 'especialidade' : 'especialidades'}</span>
-              <span><MessageCircle size={16} aria-hidden="true" /> {selected.social.length} {selected.social.length === 1 ? 'profissão social' : 'profissões sociais'}</span>
+              <span><Stethoscope size={16} aria-hidden="true" /> {selected.medical.length} {isHealth ? (selected.medical.length === 1 ? 'especialidade' : 'especialidades') : (selected.medical.length === 1 ? 'base completa' : 'bases completas')}</span>
+              <span><MessageCircle size={16} aria-hidden="true" /> {selected.social.length} {isHealth ? (selected.social.length === 1 ? 'profissão social' : 'profissões sociais') : (selected.social.length === 1 ? 'serviço social' : 'serviços sociais')}</span>
             </div>
 
             <div className="studio-areas__samples">
@@ -119,13 +163,13 @@ export function StudioAreaExplorer() {
 
             <footer className="studio-areas__actions">
               {selected.medical.length > 0 && (
-                <Link className="button button--light" to={`/medical?area=${selected.id}#especialidades`}>
-                  Ver especialidades <ArrowRight size={16} aria-hidden="true" />
+                <Link className="button button--light" to={`${studioPath}?area=${selected.id}${isHealth ? '#especialidades' : '#servicos'}`}>
+                  {isHealth ? 'Ver especialidades' : 'Ver bases'} <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               )}
               {selected.social.length > 0 && (
-                <Link className="studio-areas__secondary-link" to={`/medical?area=${selected.id}#contato-social`}>
-                  Ver profissões sociais <ArrowUpRight size={16} aria-hidden="true" />
+                <Link className="studio-areas__secondary-link" to={`${studioPath}?area=${selected.id}#contato-social`}>
+                  {isHealth ? 'Ver profissões sociais' : 'Ver serviços sociais'} <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
               )}
             </footer>

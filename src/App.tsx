@@ -6,6 +6,7 @@ import { RouteEffects } from './components/RouteEffects';
 
 const StudioHubPage = lazy(() => import('./pages/StudioHubPage').then((module) => ({ default: module.StudioHubPage })));
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const BusinessStudioPage = lazy(() => import('./pages/BusinessStudioPage').then((module) => ({ default: module.BusinessStudioPage })));
 const EditorPage = lazy(() => import('./pages/EditorPage').then((module) => ({ default: module.EditorPage })));
 const PreviewPage = lazy(() => import('./pages/PreviewPage').then((module) => ({ default: module.PreviewPage })));
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then((module) => ({ default: module.CreditsPage })));
@@ -42,6 +43,7 @@ function Application() {
           <Routes>
             <Route path="/" element={<StudioHubPage />} />
             <Route path="/medical" element={<HomePage />} />
+            <Route path="/business" element={<BusinessStudioPage />} />
             <Route path="/editor/:projectId" element={<EditorPage />} />
             <Route path="/preview/:projectId" element={<PreviewPage />} />
             <Route path="/creditos" element={<CreditsPage />} />

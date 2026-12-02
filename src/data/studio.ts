@@ -1,4 +1,6 @@
 import { publicAsset } from '../lib/assets';
+import { businessSocialPresets as businessSocialPresetsData, businessSpecialtyPresets as businessSpecialtyPresetsData } from './businessPresets';
+import { businessPresetCategories, type BusinessCategory } from './businessPresetFactory';
 import { comprehensiveMedicalSeeds } from './comprehensiveMedicalPresets';
 import { comprehensiveSocialSeeds } from './comprehensiveSocialPresets';
 import { specialtyPresets as baseSpecialtyPresets } from './medicalPresets';
@@ -9,6 +11,7 @@ import { extendedSocialProfessionPresets } from './socialProfessionsExtended';
 
 export type TemplateId = 'editorial' | 'clinical' | 'impact' | 'minimal';
 export type ContactMode = 'complete' | 'social';
+export type Segment = 'health' | 'business';
 export type HeroLayout = 'split' | 'center' | 'compact';
 export type PhotoShape = 'arch' | 'rounded' | 'square';
 export type ServiceStyle = 'cards' | 'list';
@@ -45,13 +48,14 @@ export type SeoSettings = {
 };
 
 export type SiteProject = {
-  version: 4;
+  version: 5;
   id: string;
   name: string;
   templateId: TemplateId;
   createdAt: string;
   updatedAt: string;
   contactMode: ContactMode;
+  segment: Segment;
   profile: {
     doctorName: string;
     role: string;
@@ -125,6 +129,8 @@ export type PresetCategory =
   | 'medicina-integrativa'
   | 'ciencia-pesquisa';
 
+export type CatalogCategory = PresetCategory | BusinessCategory;
+
 export const presetCategories: { id: PresetCategory; label: string }[] = [
   { id: 'clinica-geral', label: 'Clínica e prevenção' },
   { id: 'mulher-maternidade', label: 'Mulher e maternidade' },
@@ -145,7 +151,8 @@ export const presetCategories: { id: PresetCategory; label: string }[] = [
 
 export type SpecialtyPreset = {
   id: string;
-  category: PresetCategory;
+  category: CatalogCategory;
+  segment?: Segment;
   keywords: string[];
   name: string;
   role: string;
@@ -223,7 +230,13 @@ export const socialProfessionPresets: SocialProfessionPreset[] = [
   ...createSocialProfessionPresets(comprehensiveSocialSeeds),
 ];
 
-export const projectPresets: ProjectPreset[] = [...specialtyPresets, ...socialProfessionPresets];
+export { businessPresetCategories } from './businessPresetFactory';
+export const businessSpecialtyPresets: SpecialtyPreset[] = businessSpecialtyPresetsData;
+export const businessSocialPresets: SocialProfessionPreset[] = businessSocialPresetsData as SocialProfessionPreset[];
+
+export const healthPresets: ProjectPreset[] = [...specialtyPresets, ...socialProfessionPresets];
+export const businessPresets: ProjectPreset[] = [...businessSpecialtyPresets, ...businessSocialPresets];
+export const projectPresets: ProjectPreset[] = [...healthPresets, ...businessPresets];
 
 export function createDefaultAppearance(templateId: TemplateId): SiteAppearance {
   if (templateId === 'minimal') return { heroLayout: 'compact', photoShape: 'rounded', serviceStyle: 'list', showHeroBadge: false };
@@ -233,7 +246,7 @@ export function createDefaultAppearance(templateId: TemplateId): SiteAppearance 
 }
 
 const makeId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-const defaultCtaLabels = new Set(['Agendar uma conversa', 'Falar no WhatsApp', 'Conhecer os atendimentos', 'Saiba mais', 'Começar atendimento']);
+const defaultCtaLabels = new Set(['Agendar uma conversa', 'Falar no WhatsApp', 'Conhecer os atendimentos', 'Saiba mais', 'Começar atendimento', 'Solicitar proposta']);
 
 function createSeoTitle(doctorName: string, specialty: string, clinicName: string) {
   const identity = `${doctorName} — ${specialty}`.trim();
@@ -241,7 +254,15 @@ function createSeoTitle(doctorName: string, specialty: string, clinicName: strin
   return (complete.length <= 65 ? complete : identity).slice(0, 65).trim();
 }
 
-export function createDefaultHighlights(): Highlight[] {
+export function createDefaultHighlights(segment: Segment = 'health'): Highlight[] {
+  if (segment === 'business') {
+    return [
+      { id: makeId(), title: 'Atendimento próximo', description: 'Uma conversa clara sobre o que você precisa.' },
+      { id: makeId(), title: 'Processo transparente', description: 'Etapas, prazos e valores combinados sem surpresas.' },
+      { id: makeId(), title: 'Trabalho sob medida', description: 'Soluções ajustadas ao seu objetivo e ao seu momento.' },
+      { id: makeId(), title: 'Entrega com cuidado', description: 'Capricho do primeiro contato ao resultado final.' },
+    ];
+  }
   return [
     { id: makeId(), title: 'Atendimento humano', description: 'Escuta e acolhimento em cada consulta.' },
     { id: makeId(), title: 'Informação clara', description: 'Orientações compreensíveis para decidir com segurança.' },
@@ -250,7 +271,19 @@ export function createDefaultHighlights(): Highlight[] {
   ];
 }
 
-function createDefaultFaqs(): Omit<Faq, 'id'>[] {
+const defaultAboutTitle = (segment: Segment) => (segment === 'business' ? 'Um jeito claro de trabalhar com você.' : 'Cuidado que começa pela escuta.');
+const defaultWhatsappMessage = (segment: Segment) => (segment === 'business'
+  ? 'Olá! Vim pelo site e gostaria de saber mais sobre os serviços e disponibilidade.'
+  : 'Olá! Vim pelo site e gostaria de saber mais sobre os atendimentos e horários disponíveis.');
+
+function createDefaultFaqs(segment: Segment = 'health'): Omit<Faq, 'id'>[] {
+  if (segment === 'business') {
+    return [
+      { question: 'Como funciona o primeiro contato?', answer: 'Começamos entendendo o que você precisa, seu contexto e prazo. A partir dessa conversa, apresentamos uma proposta clara de escopo, etapas e valores.' },
+      { question: 'Como pedir um orçamento?', answer: 'Use o WhatsApp, o formulário ou os canais da seção de contato. Com as informações do seu caso, enviamos uma proposta personalizada.' },
+      { question: 'Como posso entrar em contato?', answer: 'Use o WhatsApp, o telefone ou o e-mail informado na seção de contato para falar com a equipe.' },
+    ];
+  }
   return [
     { question: 'Como funciona o primeiro atendimento?', answer: 'O primeiro encontro é dedicado a entender sua história, suas necessidades e o que você espera do acompanhamento.' },
     { question: 'Preciso levar exames anteriores?', answer: 'Se você já tiver exames recentes, levá-los pode ajudar a construir um histórico mais completo.' },
@@ -261,18 +294,20 @@ function createDefaultFaqs(): Omit<Faq, 'id'>[] {
 export function createProject(templateId: TemplateId = 'editorial', presetId = 'cardiologia'): SiteProject {
   const template = templates.find((item) => item.id === templateId) ?? templates[0];
   const preset: ProjectPreset = projectPresets.find((item) => item.id === presetId) ?? specialtyPresets[0];
+  const segment: Segment = preset.segment ?? 'health';
   const social = preset.contactMode === 'social';
   const now = new Date().toISOString();
-  const faqs = preset.faqs ?? createDefaultFaqs();
+  const faqs = preset.faqs ?? createDefaultFaqs(segment);
 
   return {
-    version: 4,
+    version: 5,
     id: makeId(),
     name: `${social ? 'Novo site social' : 'Novo site'} — ${preset.name}`,
     templateId: template.id,
     createdAt: now,
     updatedAt: now,
     contactMode: social ? 'social' : 'complete',
+    segment,
     profile: {
       doctorName: preset.doctorName,
       role: preset.role,
@@ -285,17 +320,17 @@ export function createProject(templateId: TemplateId = 'editorial', presetId = '
       tagline: preset.tagline,
       heroTitle: preset.heroTitle,
       heroDescription: preset.heroDescription,
-      primaryCta: preset.primaryCta ?? (social ? 'Falar no WhatsApp' : 'Agendar uma conversa'),
-      aboutTitle: preset.aboutTitle ?? 'Cuidado que começa pela escuta.',
+      primaryCta: preset.primaryCta ?? (social ? 'Falar no WhatsApp' : segment === 'business' ? 'Solicitar proposta' : 'Agendar uma conversa'),
+      aboutTitle: preset.aboutTitle ?? defaultAboutTitle(segment),
       aboutText: preset.aboutText,
       services: preset.services.map((service) => ({ ...service, id: makeId() })),
       faqs: faqs.map((faq) => ({ ...faq, id: makeId() })),
-      highlights: preset.highlights?.map((highlight) => ({ ...highlight, id: makeId() })) ?? createDefaultHighlights(),
+      highlights: preset.highlights?.map((highlight) => ({ ...highlight, id: makeId() })) ?? createDefaultHighlights(segment),
     },
     contact: {
       phone: '',
       whatsapp: '',
-      whatsappMessage: 'Olá! Vim pelo site e gostaria de saber mais sobre os atendimentos e horários disponíveis.',
+      whatsappMessage: defaultWhatsappMessage(segment),
       email: '',
       city: social ? '' : 'São Paulo, SP',
       address: '',
@@ -317,15 +352,17 @@ export function applySpecialtyPreset(project: SiteProject, presetId: string): Si
   if (!preset) return project;
 
   const metadataPreset = projectPresets.find((item) => project.seo.title.includes(item.name) && project.seo.description === item.heroDescription);
+  const segment: Segment = preset.segment ?? project.segment;
   const social = preset.contactMode === 'social';
   const updateSeoTitle = !project.seo.title.trim() || Boolean(metadataPreset);
   const updateSeoDescription = !project.seo.description.trim() || Boolean(metadataPreset);
-  const faqs = preset.faqs ?? (social || project.contactMode === 'social' ? createDefaultFaqs() : undefined);
+  const faqs = preset.faqs ?? (social || project.contactMode === 'social' ? createDefaultFaqs(segment) : undefined);
 
   return {
     ...project,
     name: project.name.includes('Novo site') ? `${social ? 'Novo site social' : 'Novo site'} — ${preset.name}` : project.name,
     contactMode: social ? 'social' : 'complete',
+    segment,
     profile: { ...project.profile, specialty: preset.name, role: preset.role, photo: preset.photo, photoAlt: preset.photoAlt },
     content: {
       ...project.content,
@@ -333,7 +370,7 @@ export function applySpecialtyPreset(project: SiteProject, presetId: string): Si
       heroTitle: preset.heroTitle,
       heroDescription: preset.heroDescription,
       primaryCta: !project.content.primaryCta.trim() || defaultCtaLabels.has(project.content.primaryCta)
-        ? preset.primaryCta ?? (social ? 'Falar no WhatsApp' : 'Agendar uma conversa')
+        ? preset.primaryCta ?? (social ? 'Falar no WhatsApp' : segment === 'business' ? 'Solicitar proposta' : 'Agendar uma conversa')
         : project.content.primaryCta,
       aboutTitle: preset.aboutTitle ?? project.content.aboutTitle,
       aboutText: preset.aboutText,

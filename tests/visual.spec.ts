@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 const previews = [
   ['/', 'studio-hub'],
   ['/medical', 'medical-home'],
+  ['/business', 'business-home'],
   ['/editor/novo?template=editorial&especialidade=dermatologia', 'editor'],
   ['/sistemas/agenda-contratos', 'commercial-overview'],
   ['/sistemas/agenda-contratos/agenda', 'commercial-agenda'],
