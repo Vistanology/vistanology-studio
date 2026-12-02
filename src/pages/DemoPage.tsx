@@ -38,7 +38,7 @@ export function DemoPage() {
 
       <section className="demo-brandbar">
         <div className="container demo-brandbar__inner">
-          <Link className="demo-brand" to="/" title="Voltar ao Vistanology Medical Studio">
+          <Link className="demo-brand" to="/medical" title="Voltar ao Vistanology Medical Studio">
             <span className="demo-brand__mark">{specialty.initials}</span>
             <span><strong>{specialty.brand}</strong><small>{specialty.role}</small></span>
           </Link>

@@ -1,7 +1,29 @@
-import { createDefaultHighlights, templates, type Faq, type Highlight, type Service, type SiteProject } from '../data/studio';
+import type { SiteProject } from '../data/studio';
+import { parseProject } from './projectSchema';
 
-const STORAGE_KEY = 'vistanology-medical-projects-v1';
-const defaultWhatsappMessage = 'Olá! Gostaria de saber mais sobre os atendimentos e agendar uma conversa.';
+export const PROJECTS_STORAGE_KEY = 'vistanology-medical-projects-v1';
+export const PROJECT_VERSIONS_STORAGE_KEY = 'vistanology-medical-project-versions-v1';
+const MAX_PROJECT_VERSIONS = 12;
+
+export interface ProjectVersion {
+  id: string;
+  projectId: string;
+  label: string;
+  createdAt: string;
+  project: SiteProject;
+}
+
+export type ProjectLibraryResult = {
+  projects: SiteProject[];
+  error: string;
+};
+
+type StoredProjects = {
+  projects: SiteProject[];
+  invalidRecords: unknown[];
+  canSave: boolean;
+  error: string;
+};
 
 function makeId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -11,129 +33,52 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function readStrings(value: unknown, keys: string[]) {
-  if (!isRecord(value)) return undefined;
-  const result: Record<string, string> = {};
-  for (const key of keys) {
-    if (typeof value[key] !== 'string') return undefined;
-    result[key] = value[key];
+function readStoredProjects(): StoredProjects {
+  if (typeof window === 'undefined') return { projects: [], invalidRecords: [], canSave: false, error: '' };
+  try {
+    const stored = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (stored === null) return { projects: [], invalidRecords: [], canSave: true, error: '' };
+    const parsed = JSON.parse(stored) as unknown;
+    if (!Array.isArray(parsed)) return { projects: [], invalidRecords: [], canSave: false, error: 'A biblioteca local está em um formato inválido. Exporte um backup antes de substituí-la.' };
+    const projects: SiteProject[] = [];
+    const invalidRecords: unknown[] = [];
+    for (const record of parsed) {
+      const project = parseProject(record);
+      if (project) projects.push(project);
+      else invalidRecords.push(record);
+    }
+    return {
+      projects,
+      invalidRecords,
+      canSave: true,
+      error: invalidRecords.length > 0 ? 'Alguns registros locais inválidos foram preservados e não aparecem na biblioteca.' : '',
+    };
+  } catch (error) {
+    return {
+      projects: [],
+      invalidRecords: [],
+      canSave: false,
+      error: error instanceof SyntaxError
+        ? 'Não foi possível ler a biblioteca local. O conteúdo existente foi preservado.'
+        : 'O armazenamento local não está disponível neste navegador.',
+    };
   }
-  return result;
 }
 
-function readBooleans(value: unknown, keys: string[]) {
-  if (!isRecord(value)) return undefined;
-  const result: Record<string, boolean> = {};
-  for (const key of keys) {
-    if (typeof value[key] !== 'boolean') return undefined;
-    result[key] = value[key];
-  }
-  return result;
+function writeProjects(records: unknown[]) {
+  window.localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(records));
 }
 
-function isService(value: unknown): value is Service {
-  return Boolean(readStrings(value, ['id', 'title', 'description']));
-}
-
-function isFaq(value: unknown): value is Faq {
-  return Boolean(readStrings(value, ['id', 'question', 'answer']));
-}
-
-function isHighlight(value: unknown): value is Highlight {
-  return Boolean(readStrings(value, ['id', 'title', 'description']));
-}
-
-function parseProject(value: unknown): SiteProject | undefined {
-  if (!isRecord(value) || ![1, 2, 3].includes(value.version as number)) return undefined;
-  if (typeof value.id !== 'string' || typeof value.name !== 'string') return undefined;
-  if (typeof value.createdAt !== 'string' || typeof value.updatedAt !== 'string') return undefined;
-  if (!templates.some((template) => template.id === value.templateId)) return undefined;
-  if (value.version === 3 && value.contactMode !== 'complete' && value.contactMode !== 'social') return undefined;
-
-  const profile = readStrings(value.profile, ['doctorName', 'role', 'clinicName', 'specialty', 'photo', 'photoAlt']);
-  const content = readStrings(value.content, ['tagline', 'heroTitle', 'heroDescription', 'primaryCta', 'aboutTitle', 'aboutText']);
-  const contact = readStrings(value.contact, ['phone', 'whatsapp', 'email', 'city', 'address', 'instagram']);
-  const theme = readStrings(value.theme, ['accent', 'deep', 'soft']);
-  const seo = value.seo === undefined ? undefined : readStrings(value.seo, ['title', 'description', 'siteUrl']);
-  const sections = readBooleans(value.sections, ['services', 'about', 'faq', 'contact']);
-  if (!profile || !content || !contact || !theme || !sections) return undefined;
-  if (value.seo !== undefined && !seo) return undefined;
-  if (![theme.accent, theme.deep, theme.soft].every((color) => /^#[0-9a-f]{6}$/i.test(color))) return undefined;
-
-  const rawContent = value.content as Record<string, unknown>;
-  const rawContact = value.contact as Record<string, unknown>;
-  const rawSections = value.sections as Record<string, unknown>;
-  if (!Array.isArray(rawContent.services) || !rawContent.services.every(isService)) return undefined;
-  if (!Array.isArray(rawContent.faqs) || !rawContent.faqs.every(isFaq)) return undefined;
-  if (rawContent.highlights !== undefined && (!Array.isArray(rawContent.highlights) || !rawContent.highlights.every(isHighlight))) return undefined;
-  if (rawContact.whatsappMessage !== undefined && typeof rawContact.whatsappMessage !== 'string') return undefined;
-  for (const key of ['highlights', 'floatingContact']) {
-    if (rawSections[key] !== undefined && typeof rawSections[key] !== 'boolean') return undefined;
-  }
-
+export function loadProjects(): ProjectLibraryResult {
+  const stored = readStoredProjects();
   return {
-    version: 3,
-    id: value.id,
-    name: value.name,
-    templateId: value.templateId as SiteProject['templateId'],
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-    contactMode: value.version === 3 && value.contactMode === 'social' ? 'social' : 'complete',
-    profile: {
-      doctorName: profile.doctorName,
-      role: profile.role,
-      clinicName: profile.clinicName,
-      specialty: profile.specialty,
-      photo: profile.photo,
-      photoAlt: profile.photoAlt,
-    },
-    content: {
-      tagline: content.tagline,
-      heroTitle: content.heroTitle,
-      heroDescription: content.heroDescription,
-      primaryCta: content.primaryCta,
-      aboutTitle: content.aboutTitle,
-      aboutText: content.aboutText,
-      services: rawContent.services,
-      faqs: rawContent.faqs,
-      highlights: rawContent.highlights as Highlight[] ?? createDefaultHighlights(),
-    },
-    contact: {
-      phone: contact.phone,
-      whatsapp: contact.whatsapp,
-      whatsappMessage: rawContact.whatsappMessage as string ?? defaultWhatsappMessage,
-      email: contact.email,
-      city: contact.city,
-      address: contact.address,
-      instagram: contact.instagram,
-    },
-    theme: { accent: theme.accent, deep: theme.deep, soft: theme.soft },
-    seo: seo
-      ? { title: seo.title, description: seo.description, siteUrl: seo.siteUrl }
-      : { title: '', description: content.heroDescription, siteUrl: '' },
-    sections: {
-      services: sections.services,
-      about: sections.about,
-      faq: sections.faq,
-      contact: sections.contact,
-      highlights: rawSections.highlights as boolean ?? true,
-      floatingContact: rawSections.floatingContact as boolean ?? true,
-    },
+    projects: [...stored.projects].sort((first, second) => Date.parse(second.updatedAt) - Date.parse(first.updatedAt)),
+    error: stored.error,
   };
 }
 
 export function listProjects(): SiteProject[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]') as unknown;
-    if (!Array.isArray(stored)) return [];
-    return stored
-      .map(parseProject)
-      .filter((project): project is SiteProject => Boolean(project))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  } catch {
-    return [];
-  }
+  return loadProjects().projects;
 }
 
 export function getProject(id: string): SiteProject | undefined {
@@ -143,12 +88,81 @@ export function getProject(id: string): SiteProject | undefined {
 export function saveProject(project: SiteProject): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    const projects = listProjects();
+    const stored = readStoredProjects();
+    if (!stored.canSave) return false;
+    const projects = [...stored.projects];
     const nextProject = { ...project, updatedAt: new Date().toISOString() };
     const index = projects.findIndex((item) => item.id === project.id);
     if (index >= 0) projects[index] = nextProject;
     else projects.unshift(nextProject);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    writeProjects([...stored.invalidRecords, ...projects]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseProjectVersion(value: unknown): ProjectVersion | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.id !== 'string' || typeof value.projectId !== 'string' || typeof value.label !== 'string') return undefined;
+  if (typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) return undefined;
+  const project = parseProject(value.project);
+  if (!project || project.id !== value.projectId) return undefined;
+  return { id: value.id, projectId: value.projectId, label: value.label, createdAt: value.createdAt, project };
+}
+
+function readProjectVersions(): ProjectVersion[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(PROJECT_VERSIONS_STORAGE_KEY) ?? '[]') as unknown;
+    if (!Array.isArray(stored)) return [];
+    return stored.map(parseProjectVersion).filter((version): version is ProjectVersion => Boolean(version));
+  } catch {
+    return [];
+  }
+}
+
+export function listProjectVersions(projectId: string): ProjectVersion[] {
+  return readProjectVersions()
+    .filter((version) => version.projectId === projectId)
+    .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt))
+    .slice(0, MAX_PROJECT_VERSIONS);
+}
+
+export function saveProjectVersion(project: SiteProject, label = ''): ProjectVersion | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const snapshot = parseProject(project);
+  if (!snapshot) return undefined;
+  const versions = listProjectVersions(project.id);
+  const nextNumber = versions.reduce((highest, version) => {
+    const match = /^Versão (\d+)$/.exec(version.label);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0) + 1;
+  const version: ProjectVersion = {
+    id: makeId(),
+    projectId: project.id,
+    label: label.trim() || `Versão ${nextNumber}`,
+    createdAt: new Date().toISOString(),
+    project: structuredClone(snapshot),
+  };
+  try {
+    const otherVersions = readProjectVersions().filter((item) => item.projectId !== project.id);
+    window.localStorage.setItem(PROJECT_VERSIONS_STORAGE_KEY, JSON.stringify([version, ...otherVersions, ...versions].slice(0, MAX_PROJECT_VERSIONS + otherVersions.length)));
+    return version;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getProjectVersion(versionId: string): ProjectVersion | undefined {
+  const version = readProjectVersions().find((item) => item.id === versionId);
+  return version ? structuredClone(version) : undefined;
+}
+
+export function deleteProjectVersion(versionId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    window.localStorage.setItem(PROJECT_VERSIONS_STORAGE_KEY, JSON.stringify(readProjectVersions().filter((version) => version.id !== versionId)));
     return true;
   } catch {
     return false;
@@ -158,7 +172,16 @@ export function saveProject(project: SiteProject): boolean {
 export function deleteProject(id: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(listProjects().filter((project) => project.id !== id)));
+    const stored = readStoredProjects();
+    if (!stored.canSave) return false;
+    const previousProjects = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
+    writeProjects([...stored.invalidRecords, ...stored.projects.filter((project) => project.id !== id)]);
+    try {
+      window.localStorage.setItem(PROJECT_VERSIONS_STORAGE_KEY, JSON.stringify(readProjectVersions().filter((version) => version.projectId !== id)));
+    } catch (error) {
+      if (previousProjects !== null) window.localStorage.setItem(PROJECTS_STORAGE_KEY, previousProjects);
+      throw error;
+    }
     return true;
   } catch {
     return false;

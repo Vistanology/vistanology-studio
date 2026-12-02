@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, FileCheck2, FileText, ShieldCheck } from 'lucide-react';
-import type { CommercialContract } from '../data/commercial';
+import { isContractExpired, type CommercialContract } from '../data/commercial';
 import { loadCommercialData, saveCommercialData } from '../lib/commercialStorage';
 import { ContractDocument } from '../components/commercial/ContractDocument';
 import { Seo } from '../components/Seo';
@@ -11,19 +11,11 @@ export function ContractAcceptancePage() {
   const [contract, setContract] = useState<CommercialContract | undefined>(() => loadCommercialData().contracts.find((item) => item.id === id));
   const [error, setError] = useState('');
   const [justAccepted, setJustAccepted] = useState(false);
+  const expired = contract ? isContractExpired(contract.validUntil) : false;
 
   const accept = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!contract || contract.status !== 'sent') return;
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get('name') ?? '').trim();
-    const email = String(form.get('email') ?? '').trim();
-
-    if (contract.clientEmail && contract.clientEmail.toLowerCase() !== email.toLowerCase()) {
-      setError('Informe o e-mail cadastrado para este contrato.');
-      return;
-    }
-
     const data = loadCommercialData();
     const current = data.contracts.find((item) => item.id === contract.id);
     if (!current) {
@@ -31,7 +23,21 @@ export function ContractAcceptancePage() {
       return;
     }
     if (current.status !== 'sent') {
+      setContract(current);
       setError('Este contrato não está mais disponível para aceite.');
+      return;
+    }
+    if (isContractExpired(current.validUntil)) {
+      setContract(current);
+      setError('O prazo de aceite expirou. Este contrato não pode mais ser aceito.');
+      return;
+    }
+
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get('name') ?? '').trim();
+    const email = String(form.get('email') ?? '').trim();
+    if (current.clientEmail && current.clientEmail.toLowerCase() !== email.toLowerCase()) {
+      setError('Informe o e-mail cadastrado para este contrato.');
       return;
     }
 
@@ -85,7 +91,12 @@ export function ContractAcceptancePage() {
             <ContractDocument contract={contract} />
 
             <aside className="acceptance-card" aria-label="Aceite do contrato">
-              {contract.status === 'sent' ? (
+              {contract.status === 'sent' && expired ? (
+                <div className="commercial-legal-note acceptance-legal-note">
+                  <FileText size={17} aria-hidden="true" />
+                  <div><strong>Contrato expirado</strong><p>O prazo para aceite terminou. Peça ao responsável um novo documento ou uma nova validade.</p>{error && <p className="acceptance-error" role="alert">{error}</p>}</div>
+                </div>
+              ) : contract.status === 'sent' ? (
                 <>
                   <h2>Registrar aceite</h2>
                   <p>Preencha seus dados e confirme que leu e concorda com os termos apresentados.</p>

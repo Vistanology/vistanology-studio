@@ -1,6 +1,6 @@
 import { ImagePlus, LoaderCircle, Plus, RotateCcw } from 'lucide-react';
 import { getSpecialtyPreset, projectPresets, type Faq, type Service, type SiteProject } from '../../data/studio';
-import { normalizeWhatsapp } from '../../lib/contact';
+import { normalizeInstagram, normalizePhone, normalizeWhatsapp } from '../../lib/contact';
 import { EditorGroup, EditorRepeatable, TextField, moveItem } from './EditorFields';
 
 type ContentPanelProps = {
@@ -15,7 +15,11 @@ type ContentPanelProps = {
 export function ContentPanel({ project, onChange, onApplyPreset, onChoosePhoto, processingImage, imageError }: ContentPanelProps) {
   const preset = getSpecialtyPreset(project.profile.specialty, project.contactMode);
   const social = project.contactMode === 'social';
-  const whatsappInvalid = Boolean(project.contact.whatsapp.trim()) && !normalizeWhatsapp(project.contact.whatsapp);
+  const whatsapp = normalizeWhatsapp(project.contact.whatsapp);
+  const instagram = normalizeInstagram(project.contact.instagram);
+  const whatsappInvalid = Boolean(project.contact.whatsapp.trim()) && !whatsapp;
+  const instagramInvalid = Boolean(project.contact.instagram.trim()) && !instagram;
+  const phoneInvalid = !social && Boolean(project.contact.phone.trim()) && !normalizePhone(project.contact.phone);
   const updateProfile = (key: keyof SiteProject['profile'], value: string) => onChange({ ...project, profile: { ...project.profile, [key]: value } });
   const updateContent = (key: keyof SiteProject['content'], value: SiteProject['content'][typeof key]) => onChange({ ...project, content: { ...project.content, [key]: value } });
   const updateContact = (key: keyof SiteProject['contact'], value: string) => onChange({ ...project, contact: { ...project.contact, [key]: value } });
@@ -104,8 +108,10 @@ export function ContentPanel({ project, onChange, onApplyPreset, onChoosePhoto, 
         <TextField label="WhatsApp" value={project.contact.whatsapp} onChange={(value) => updateContact('whatsapp', value)} type="tel" placeholder="(11) 99999-9999" help="O código do país 55 é adicionado automaticamente para números brasileiros." />
         {whatsappInvalid && <p className="form-note form-note--error" role="alert">Informe DDD e número, ou um número internacional com código do país.</p>}
         <TextField label="Mensagem inicial do WhatsApp" value={project.contact.whatsappMessage} onChange={(value) => updateContact('whatsappMessage', value)} multiline help="Aparece preenchida quando a pessoa inicia a conversa." />
-        <TextField label="Instagram" value={project.contact.instagram} onChange={(value) => updateContact('instagram', value)} placeholder="@perfil" help={social && !project.contact.whatsapp.trim() ? 'Sem WhatsApp, o Instagram será o botão principal de contato.' : undefined} />
+        <TextField label="Instagram" value={project.contact.instagram} onChange={(value) => updateContact('instagram', value)} placeholder="@perfil ou link do perfil" help={social && !whatsapp && instagram ? 'Sem WhatsApp, o Instagram será o botão principal de contato.' : undefined} />
+        {instagramInvalid && <p className="form-note form-note--error" role="alert">Informe um usuário como @perfil ou um link válido do Instagram.</p>}
         {!social && <TextField label="Telefone" value={project.contact.phone} onChange={(value) => updateContact('phone', value)} type="tel" placeholder="(11) 99999-9999" />}
+        {phoneInvalid && <p className="form-note form-note--error" role="alert">Informe um telefone válido com DDD ou código do país.</p>}
         {!social && <TextField label="E-mail" value={project.contact.email} onChange={(value) => updateContact('email', value)} type="email" placeholder="contato@clinica.com.br" />}
         <TextField label={social ? 'Cidade ou região (opcional)' : 'Cidade e estado'} value={project.contact.city} onChange={(value) => updateContact('city', value)} />
         {!social && <TextField label="Endereço" value={project.contact.address} onChange={(value) => updateContact('address', value)} />}

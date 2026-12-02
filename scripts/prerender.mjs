@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { publicRoutes } from '../src/lib/publicRoutes.ts';
 import { createNotFoundRecoveryScript, normalizeBasePath } from '../src/lib/routeRecovery.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -10,7 +11,7 @@ const dist = resolve(root, 'dist');
 const origin = 'http://127.0.0.1:4174';
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH || '/');
 const basePrefix = basePath === '/' ? '' : basePath.slice(0, -1);
-const routes = ['/', '/creditos', '/privacidade'];
+const routes = publicRoutes;
 
 const server = spawn(
   process.execPath,

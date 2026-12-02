@@ -1,34 +1,46 @@
-import { MessageCircle, Phone } from 'lucide-react';
+import { Menu, MessageCircle, Phone } from 'lucide-react';
 import { InstagramIcon } from './InstagramIcon';
 import type { CSSProperties } from 'react';
 import type { SiteProject } from '../data/studio';
-import { normalizeWhatsapp } from '../lib/contact';
 import { readableForeground } from '../lib/color';
 import { generatedSiteStyles } from '../lib/generatedSiteStyles';
+import { resolveSiteContacts } from '../lib/siteContacts';
+import { professionalInitials } from '../lib/sitePresentation';
 
-function digits(value: string) {
-  return value.replace(/\D/g, '');
+function resolvePrimaryCta(label: string, hasWhatsapp: boolean, hasInstagram: boolean, hasPhone: boolean) {
+  const value = label.trim();
+  const mentionsUnavailableChannel = (!hasWhatsapp && /\bwhats\s*app\b/i.test(value))
+    || (!hasInstagram && /\binstagram\b/i.test(value))
+    || (!hasPhone && /\b(?:ligar|ligue|telefone)\b/i.test(value));
+
+  if (value && !mentionsUnavailableChannel) return value;
+  if (hasWhatsapp) return 'Conversar no WhatsApp';
+  if (hasInstagram) return 'Conversar no Instagram';
+  if (hasPhone) return 'Ligar agora';
+  return 'Saiba mais';
 }
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? parts.at(-1)?.[0] ?? '' : ''}`.toUpperCase();
+function resolveSocialFaqAnswer(answer: string, hasWhatsapp: boolean, hasInstagram: boolean) {
+  if (hasWhatsapp && hasInstagram) return answer;
+  if (hasWhatsapp) return answer.replace(/\bInstagram\b/gi, 'WhatsApp');
+  if (hasInstagram) return answer.replace(/\bWhatsApp\b/gi, 'Instagram');
+  return answer.replace(/\b(?:WhatsApp|Instagram)\b/gi, 'contato direto');
 }
 
 export function GeneratedSite({ project, embedded = false }: { project: SiteProject; embedded?: boolean }) {
-  const { profile, content, contact, sections, theme } = project;
-  const social = project.contactMode === 'social';
+  const { profile, content, contact, sections, theme, appearance } = project;
+  const { social, instagram, whatsappUrl, phoneUrl, instagramUrl, contactUrl } = resolveSiteContacts(project);
   const brand = profile.clinicName || profile.doctorName;
-  const whatsapp = normalizeWhatsapp(contact.whatsapp);
-  const phone = social ? '' : digits(contact.phone);
-  const whatsappUrl = whatsapp ? `https://wa.me/${whatsapp}${contact.whatsappMessage ? `?text=${encodeURIComponent(contact.whatsappMessage)}` : ''}` : '';
-  const phoneUrl = phone ? `tel:${phone}` : '';
-  const instagram = contact.instagram.trim().replace(/^@/, '');
-  const instagramUrl = instagram ? `https://www.instagram.com/${encodeURIComponent(instagram)}/` : '';
-  const contactUrl = whatsappUrl || (social ? instagramUrl : phoneUrl || instagramUrl);
   const primaryUrl = contactUrl || (sections.contact ? '#contato' : '#inicio');
+  const primaryLabel = resolvePrimaryCta(content.primaryCta, Boolean(whatsappUrl), Boolean(instagramUrl), Boolean(phoneUrl));
+  const socialChannels = [whatsappUrl ? 'WhatsApp' : '', instagramUrl ? 'Instagram' : ''].filter(Boolean);
+  const contactDescription = social
+    ? socialChannels.length > 0
+      ? `Chame ${brand} no ${socialChannels.join(' ou ')} para entender o atendimento e esclarecer suas dúvidas.`
+      : `Conheça ${brand} e saiba mais sobre o atendimento. Os canais de contato estão em edição.`
+    : `Fale com ${brand} para entender o atendimento e esclarecer suas dúvidas.`;
   const floatingUrl = contactUrl;
-  const hasContactDetails = Boolean(whatsappUrl || phoneUrl || instagramUrl || contact.city || (!social && (contact.email || contact.address)));
+  const hasContactDetails = Boolean(whatsappUrl || phoneUrl || instagramUrl || (social ? contact.city : contact.email || contact.address));
   const floatingKind = whatsappUrl ? 'whatsapp' : instagramUrl ? 'instagram' : 'phone';
   const MainContainer = embedded ? 'div' : 'main';
   const style = {
@@ -46,18 +58,27 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
   ].filter(Boolean) as { href: string; label: string }[];
 
   return (
-    <div className={`generated-site generated-site--${project.templateId}`} style={style}>
+    <div className={`generated-site generated-site--${project.templateId} gs-hero--${appearance.heroLayout} gs-photo--${appearance.photoShape} gs-services--${appearance.serviceStyle}${appearance.showHeroBadge ? '' : ' gs-hero--no-badge'}`} style={style}>
       <style>{generatedSiteStyles}</style>
       <header className="gs-nav">
         <div className="gs-shell gs-nav__inner">
           <a className="gs-brand" href="#inicio" title={`${brand} — início`}>
-            <span className="gs-brand__mark" aria-hidden="true">{initials(profile.doctorName || brand)}</span>
+            <span className="gs-brand__mark" aria-hidden="true">{professionalInitials(profile.doctorName || brand)}</span>
             <span><strong>{brand}</strong><small>{profile.specialty}</small></span>
           </a>
           <nav className="gs-nav__links" aria-label="Navegação do site">
             {navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
           </nav>
-          {sections.contact && <a className="gs-nav__cta" href={primaryUrl}>{content.primaryCta}</a>}
+          {sections.contact && <a className="gs-nav__cta" href={primaryUrl}>{primaryLabel}</a>}
+          <details className="gs-nav__menu">
+            <summary aria-label="Abrir menu de navegação"><Menu size={18} aria-hidden="true" /><span>Menu</span></summary>
+            <div className="gs-nav__menu-panel">
+              <nav className="gs-nav__mobile-links" aria-label="Navegação móvel">
+                {navigation.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+              </nav>
+              <a className="gs-nav__cta gs-nav__menu-cta" href={primaryUrl}>{primaryLabel}</a>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -69,7 +90,7 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
               <h1 id="site-hero-title">{content.heroTitle}</h1>
               <p className="gs-hero__description">{content.heroDescription}</p>
               <div className="gs-hero__actions">
-                <a className="gs-button" href={primaryUrl}>{content.primaryCta} <span aria-hidden="true">↗</span></a>
+                <a className="gs-button" href={primaryUrl}>{primaryLabel} <span aria-hidden="true">↗</span></a>
                 {sections.services && <a className="gs-button gs-button--ghost" href="#servicos">Conhecer serviços</a>}
               </div>
               <p className="gs-hero__note">{content.tagline}</p>
@@ -77,10 +98,12 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
             <div className="gs-hero__visual">
               <div className="gs-hero__photo-wrap">
                 <img className="gs-hero__photo" src={profile.photo} alt={profile.photoAlt} />
-                <div className="gs-hero__badge">
-                  <div><small>{profile.doctorName}</small><strong>{content.tagline}</strong></div>
-                  <span aria-hidden="true">+</span>
-                </div>
+                {appearance.showHeroBadge && (
+                  <div className="gs-hero__badge">
+                    <div><small>{profile.doctorName}</small><strong>{content.tagline}</strong></div>
+                    <span aria-hidden="true">+</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -99,7 +122,7 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
           </div>
         )}
 
-        {sections.services && (
+        {sections.services && content.services.length > 0 && (
           <section className="gs-section" id="servicos" aria-labelledby="services-title">
             <div className="gs-shell">
               <div className="gs-section__heading">
@@ -129,7 +152,7 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
                 <h2 id="about-title">{content.aboutTitle}</h2>
                 <p>{content.aboutText}</p>
                 <div className="gs-signature">
-                  <span className="gs-signature__mark">{initials(profile.doctorName)}</span>
+                  <span className="gs-signature__mark">{professionalInitials(profile.doctorName)}</span>
                   <span><strong>{profile.doctorName}</strong><small>{profile.role} · {profile.specialty}</small></span>
                 </div>
               </div>
@@ -137,15 +160,15 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
           </section>
         )}
 
-        {sections.faq && (
+        {sections.faq && content.faqs.length > 0 && (
           <section className="gs-section" id="duvidas" aria-labelledby="faq-title">
             <div className="gs-shell gs-faq">
               <div><p className="gs-kicker">Perguntas frequentes</p><h2 id="faq-title">Respostas antes do primeiro contato.</h2></div>
               <div>
                 {content.faqs.map((faq) => (
-                  <details className="gs-faq__item" key={faq.id}>
+                  <details className="gs-faq__item" data-faq-id={faq.id} key={faq.id}>
                     <summary>{faq.question}</summary>
-                    <p>{faq.answer}</p>
+                    <p>{social ? resolveSocialFaqAnswer(faq.answer, Boolean(whatsappUrl), Boolean(instagramUrl)) : faq.answer}</p>
                   </details>
                 ))}
               </div>
@@ -159,7 +182,7 @@ export function GeneratedSite({ project, embedded = false }: { project: SiteProj
               <div>
                 <p className="gs-kicker">Vamos conversar</p>
                 <h2 id="contact-title">O próximo passo pode começar aqui.</h2>
-                <p>{social ? `Chame ${brand} no WhatsApp ou Instagram para entender o atendimento e esclarecer suas dúvidas.` : `Fale com ${brand} para entender o atendimento e esclarecer suas dúvidas.`}</p>
+                <p>{contactDescription}</p>
                 {contactUrl && <a className="gs-button" href={contactUrl} target={contactUrl === phoneUrl ? undefined : '_blank'} rel={contactUrl === phoneUrl ? undefined : 'noreferrer'}>{whatsappUrl ? 'Conversar no WhatsApp' : instagramUrl ? 'Conversar no Instagram' : 'Ligar agora'} <span aria-hidden="true">↗</span></a>}
               </div>
               <div className="gs-contact__card">

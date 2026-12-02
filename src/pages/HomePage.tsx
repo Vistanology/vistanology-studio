@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, Copy, FileUp, Globe2, LayoutTemplate, MessageCircle, Monitor, MousePointer2, Plus, Search, Share2, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ButtonLink } from '../components/Button';
 import { InstagramIcon } from '../components/InstagramIcon';
 import { Seo } from '../components/Seo';
-import { socialProfessionPresets } from '../data/socialProfessions';
-import { specialtyPresets, templates, type SiteProject, type SiteTemplate } from '../data/studio';
+import { presetCategories, projectPresets, socialProfessionPresets, specialtyPresets, templates, type SiteTemplate } from '../data/studio';
+import { usePresetCatalog } from '../hooks/usePresetCatalog';
+import { useProjectLibrary } from '../hooks/useProjectLibrary';
 import { publicAsset } from '../lib/assets';
-import { deleteProject, duplicateProject, importProject, listProjects, saveProject } from '../lib/projects';
+import { formatProjectDate } from '../lib/sitePresentation';
 
 const studioExtras: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Search, title: 'SEO pronto para busca', text: 'Título, descrição, dados estruturados e endereço canônico no HTML exportado.' },
@@ -39,53 +39,20 @@ function TemplateThumbnail({ template, index }: { template: SiteTemplate; index:
   );
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
-}
-
 export function HomePage() {
-  const navigate = useNavigate();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [projects, setProjects] = useState<SiteProject[]>(listProjects);
-  const [search, setSearch] = useState('');
-  const [importError, setImportError] = useState('');
-  const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
-  const filteredPresets = specialtyPresets.filter((preset) => `${preset.name} ${preset.role}`.toLocaleLowerCase('pt-BR').includes(normalizedSearch));
-
-  const refreshProjects = () => setProjects(listProjects());
-
-  const remove = (project: SiteProject) => {
-    if (!window.confirm(`Excluir "${project.name}"? Esta ação não pode ser desfeita.`)) return;
-    deleteProject(project.id);
-    refreshProjects();
-  };
-
-  const duplicate = (project: SiteProject) => {
-    const copy = duplicateProject(project);
-    if (saveProject(copy)) refreshProjects();
-  };
-
-  const handleImport = async (file?: File) => {
-    if (!file) return;
-    setImportError('');
-    try {
-      const project = importProject(await file.text());
-      if (!saveProject(project)) throw new Error('Não foi possível salvar o projeto importado.');
-      refreshProjects();
-      navigate(`/editor/${project.id}`);
-    } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'Não foi possível importar este arquivo.');
-    } finally {
-      if (fileInput.current) fileInput.current.value = '';
-    }
-  };
+  const [searchParams] = useSearchParams();
+  const requestedArea = searchParams.get('area');
+  const initialArea = presetCategories.find((category) => category.id === requestedArea)?.id ?? 'all';
+  const specialtyCatalog = usePresetCatalog(specialtyPresets, initialArea);
+  const socialCatalog = usePresetCatalog(socialProfessionPresets, initialArea);
+  const { projects, fileInput, error: importError, importFile, remove, duplicate } = useProjectLibrary();
 
   return (
     <>
       <Seo
         title="Studio de sites para saúde e bem-estar"
         description="Crie sites para médicos e profissionais autônomos com modelos editáveis, WhatsApp, Instagram, SEO e exportação em HTML. Sem programação."
-        path="/"
+        path="/medical"
         schema={{ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Vistanology Medical Studio', applicationCategory: 'DesignApplication', inLanguage: 'pt-BR' }}
       />
 
@@ -122,8 +89,8 @@ export function HomePage() {
           </div>
         </div>
         <div className="container studio-home-stats">
-          <div><strong>04</strong><span>modelos de landing</span></div>
-          <div><strong>20</strong><span>profissões e especialidades</span></div>
+          <div><strong>{String(templates.length).padStart(2, '0')}</strong><span>modelos de landing</span></div>
+          <div><strong>{projectPresets.length}</strong><span>profissões e especialidades</span></div>
           <div><strong>100%</strong><span>personalizável</span></div>
           <div><strong>HTML</strong><span>pronto para publicar</span></div>
         </div>
@@ -156,11 +123,22 @@ export function HomePage() {
       <section className="section section--soft studio-specialties" id="especialidades">
         <div className="container">
           <div className="studio-specialties__top">
-            <div><p className="eyebrow">Adaptação por área</p><h2>Comece com a especialidade certa.</h2><p>O Studio sugere textos, serviços e cores. Você pode mudar tudo depois — inclusive criar uma área nova.</p></div>
-            <label className="studio-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar especialidade</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar especialidade" /></label>
+            <div><p className="eyebrow">Adaptação por área</p><h2>Comece com a especialidade certa.</h2><p>{specialtyPresets.length} especialidades médicas com textos, serviços, cores e FAQs próprios. Você pode mudar tudo depois — inclusive criar uma área nova.</p></div>
+            <label className="studio-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar especialidade</span><input value={specialtyCatalog.query} onChange={(event) => specialtyCatalog.setQuery(event.target.value)} placeholder="Buscar especialidade ou sintoma" /></label>
+          </div>
+          <div className="studio-catalog-toolbar">
+            <div className="studio-catalog-filters" role="group" aria-label="Filtrar especialidades por área">
+              <button className={`studio-catalog-filter${specialtyCatalog.category === 'all' ? ' is-active' : ''}`} type="button" aria-pressed={specialtyCatalog.category === 'all'} onClick={() => specialtyCatalog.setCategory('all')}>Todas <span>{specialtyPresets.length}</span></button>
+              {specialtyCatalog.categories.map((category) => (
+                <button className={`studio-catalog-filter${specialtyCatalog.category === category.id ? ' is-active' : ''}`} type="button" aria-pressed={specialtyCatalog.category === category.id} key={category.id} onClick={() => specialtyCatalog.setCategory(category.id)}>
+                  {category.label} <span>{specialtyCatalog.categoryCounts[category.id]}</span>
+                </button>
+              ))}
+            </div>
+            <p className="studio-catalog-results" aria-live="polite">{specialtyCatalog.filteredPresets.length} {specialtyCatalog.filteredPresets.length === 1 ? 'especialidade encontrada' : 'especialidades encontradas'}</p>
           </div>
           <div className="specialty-preset-grid">
-            {filteredPresets.map((preset) => (
+            {specialtyCatalog.visiblePresets.map((preset) => (
               <Link className="specialty-preset" key={preset.id} to={`/editor/novo?template=editorial&especialidade=${preset.id}`}>
                 <span className="specialty-preset__dot" style={{ background: preset.theme.accent }} />
                 <span><strong>{preset.name}</strong><small>{preset.role}</small></span>
@@ -168,7 +146,15 @@ export function HomePage() {
               </Link>
             ))}
           </div>
-          {filteredPresets.length === 0 && <p className="studio-empty">Nenhuma especialidade encontrada. Você também pode criar o projeto e digitar uma área personalizada no editor.</p>}
+          {specialtyCatalog.hasMore && (
+            <div className="studio-catalog-more">
+              <button className="button button--secondary" type="button" onClick={specialtyCatalog.showMore}>
+                Mostrar mais especialidades <span>+{specialtyCatalog.remaining}</span>
+              </button>
+              <p>Exibindo {specialtyCatalog.visibleCount} de {specialtyCatalog.filteredPresets.length}</p>
+            </div>
+          )}
+          {specialtyCatalog.filteredPresets.length === 0 && <p className="studio-empty">Nenhuma especialidade encontrada. Tente outro termo, escolha outra área ou crie o projeto e digite uma profissão personalizada no editor.</p>}
         </div>
       </section>
 
@@ -178,7 +164,7 @@ export function HomePage() {
             <div>
               <p className="eyebrow">Só WhatsApp e Instagram</p>
               <h2>Seu trabalho merece um site. Sem complicação.</h2>
-              <p>Oito profissões prontas para quem atende de forma independente. O modo rápido deixa telefone fixo, e-mail e endereço fora do site.</p>
+              <p>{socialProfessionPresets.length} profissões de saúde, bem-estar e cuidado prontas para quem atende de forma independente. O modo rápido deixa telefone fixo, e-mail e endereço fora do site.</p>
             </div>
             <div className="studio-social__summary">
               <span><MessageCircle size={17} aria-hidden="true" /> WhatsApp</span>
@@ -186,23 +172,47 @@ export function HomePage() {
               <small>Nome, profissão, foto e contato. O resto já vem pronto.</small>
             </div>
           </div>
-          <div className="studio-social__grid">
-            {socialProfessionPresets.map((preset, index) => (
-              <Link className="social-profession-card" key={preset.id} to={`/editor/novo?template=minimal&profissao=${preset.id}&modo=social`}>
-                <div className="social-profession-card__image">
-                  <img src={preset.photo} alt="" loading="lazy" />
-                  <span>0{index + 1}</span>
-                  <ArrowUpRight size={20} aria-hidden="true" />
-                </div>
-                <div className="social-profession-card__body">
-                  <small>{preset.role}</small>
-                  <h3>{preset.name}</h3>
-                  <p>{preset.tagline}</p>
-                  <span>Exemplo fictício: {preset.doctorName}</span>
-                </div>
-              </Link>
-            ))}
+          <div className="studio-catalog-toolbar studio-catalog-toolbar--dark">
+            <label className="studio-search studio-search--dark"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar profissão</span><input value={socialCatalog.query} onChange={(event) => socialCatalog.setQuery(event.target.value)} placeholder="Buscar profissão ou serviço" /></label>
+            <div className="studio-catalog-filters" role="group" aria-label="Filtrar profissões por área">
+              <button className={`studio-catalog-filter${socialCatalog.category === 'all' ? ' is-active' : ''}`} type="button" aria-pressed={socialCatalog.category === 'all'} onClick={() => socialCatalog.setCategory('all')}>Todas <span>{socialProfessionPresets.length}</span></button>
+              {socialCatalog.categories.map((category) => (
+                <button className={`studio-catalog-filter${socialCatalog.category === category.id ? ' is-active' : ''}`} type="button" aria-pressed={socialCatalog.category === category.id} key={category.id} onClick={() => socialCatalog.setCategory(category.id)}>
+                  {category.label} <span>{socialCatalog.categoryCounts[category.id]}</span>
+                </button>
+              ))}
+            </div>
+            <p className="studio-catalog-results" aria-live="polite">{socialCatalog.filteredPresets.length} {socialCatalog.filteredPresets.length === 1 ? 'profissão encontrada' : 'profissões encontradas'}</p>
           </div>
+          <div className="studio-social__grid">
+            {socialCatalog.visiblePresets.map((preset) => {
+              const presetIndex = socialProfessionPresets.findIndex((item) => item.id === preset.id);
+              return (
+                <Link className="social-profession-card" key={preset.id} to={`/editor/novo?template=minimal&profissao=${preset.id}&modo=social`}>
+                  <div className="social-profession-card__image">
+                    <img src={preset.photo} alt="" loading="lazy" />
+                    <span>{String(presetIndex + 1).padStart(2, '0')}</span>
+                    <ArrowUpRight size={20} aria-hidden="true" />
+                  </div>
+                  <div className="social-profession-card__body">
+                    <small>{preset.role}</small>
+                    <h3>{preset.name}</h3>
+                    <p>{preset.tagline}</p>
+                    <span>Exemplo fictício: {preset.doctorName}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          {socialCatalog.hasMore && (
+            <div className="studio-catalog-more">
+              <button className="button button--secondary" type="button" onClick={socialCatalog.showMore}>
+                Mostrar mais profissões <span>+{socialCatalog.remaining}</span>
+              </button>
+              <p>Exibindo {socialCatalog.visibleCount} de {socialCatalog.filteredPresets.length}</p>
+            </div>
+          )}
+          {socialCatalog.filteredPresets.length === 0 && <p className="studio-empty studio-empty--dark">Nenhuma profissão encontrada. Tente outro termo, escolha outra área ou crie um projeto personalizado.</p>}
           <p className="studio-social__note">Os nomes, textos e identidades acima são exemplos fictícios. Nenhum perfil ou contato real está vinculado.</p>
         </div>
       </section>
@@ -231,7 +241,7 @@ export function HomePage() {
           <div className="section-topline">
             <div><p className="eyebrow">Seu espaço</p><h2>Projetos salvos.</h2><p>Seus sites ficam salvos neste navegador. Volte quando quiser, duplique uma base ou exporte o projeto editável.</p></div>
             <div className="studio-projects__actions">
-              <input ref={fileInput} className="sr-only" type="file" accept="application/json,.json" aria-label="Selecionar projeto JSON" onChange={(event) => handleImport(event.target.files?.[0])} />
+              <input ref={fileInput} className="sr-only" type="file" accept="application/json,.json" aria-label="Selecionar projeto JSON" onChange={(event) => importFile(event.target.files?.[0])} />
               <button className="button button--secondary" type="button" onClick={() => fileInput.current?.click()}><FileUp size={16} aria-hidden="true" /> Importar projeto</button>
               <ButtonLink to="/editor/novo">Novo projeto</ButtonLink>
             </div>
@@ -245,7 +255,7 @@ export function HomePage() {
                   <article className="project-card" key={project.id}>
                     <Link className="project-card__image" to={`/editor/${project.id}`}><img src={project.profile.photo} alt="" /><span>{template.name}</span></Link>
                     <div className="project-card__body">
-                      <small>Atualizado em {formatDate(project.updatedAt)}</small>
+                      <small>Atualizado em {formatProjectDate(project.updatedAt)}</small>
                       <h3>{project.name}</h3>
                       <p>{[project.profile.clinicName || project.profile.doctorName, project.profile.specialty].filter(Boolean).join(' · ')}</p>
                       <div className="project-card__actions">

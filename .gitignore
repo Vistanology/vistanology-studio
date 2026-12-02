@@ -6,5 +6,6 @@ coverage/
 *.tsbuildinfo
 .tools/
 .research/
+vibe_images/
 *.local
 .DS_Store

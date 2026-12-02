@@ -1,4 +1,5 @@
 import { specialtyNames } from '../data/specialties';
+import { isValidEmail } from './contact';
 
 export type BriefingFields = {
   name: string;
@@ -25,7 +26,7 @@ export const emptyBriefing: BriefingFields = {
 export function validateBriefing(fields: BriefingFields): BriefingErrors {
   const errors: BriefingErrors = {};
   if (fields.name.trim().length < 2) errors.name = 'Informe seu nome.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())) errors.email = 'Informe um e-mail válido.';
+  if (!isValidEmail(fields.email)) errors.email = 'Informe um e-mail válido.';
   if (fields.phone && fields.phone.replace(/\D/g, '').length < 10) errors.phone = 'Informe um telefone com DDD.';
   if (!specialtyNames.includes(fields.specialty)) errors.specialty = 'Selecione uma especialidade.';
   if (!fields.format) errors.format = 'Selecione um formato de projeto.';

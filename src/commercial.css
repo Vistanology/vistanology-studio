@@ -3,7 +3,7 @@
   color: var(--ink);
   background:
     radial-gradient(circle at 82% -8%, rgba(200, 167, 106, .11), transparent 26%),
-    #f3f1ec;
+    var(--paper-deep);
 }
 
 .commercial-sidebar {
@@ -13,6 +13,8 @@
   display: flex;
   width: 258px;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 28px 20px 20px;
   color: rgba(255, 253, 249, .74);
   background:
@@ -20,6 +22,8 @@
     linear-gradient(180deg, #0b1d2c, #071521);
   border-right: 1px solid rgba(255, 255, 255, .08);
 }
+
+.commercial-sidebar > * { flex-shrink: 0; }
 
 .commercial-sidebar__brand {
   display: flex;
@@ -271,7 +275,7 @@
   gap: 9px;
   padding: 0 14px;
   color: var(--muted);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border: 1px solid rgba(20, 35, 46, .1);
   border-radius: 11px;
   transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
@@ -528,7 +532,7 @@
 
 .commercial-panel__header > a:hover {
   color: var(--ink);
-  background: #f3f1ec;
+  background: var(--paper-deep);
 }
 
 .commercial-agenda-list {
@@ -548,7 +552,7 @@
 }
 
 .commercial-agenda-list > article:hover {
-  background: #faf8f4;
+  background: var(--paper-light);
 }
 
 .commercial-agenda-list > article:last-child {
@@ -561,7 +565,7 @@
   height: 48px;
   place-content: center;
   justify-items: center;
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border: 1px solid rgba(20, 35, 46, .05);
   border-radius: 11px;
 }
@@ -622,7 +626,7 @@
 }
 
 .commercial-pipeline > button:hover {
-  background: #faf8f4;
+  background: var(--paper-light);
 }
 
 .commercial-pipeline > button:last-child {
@@ -701,7 +705,7 @@
   display: grid;
   min-width: 0;
   padding: 18px;
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
@@ -766,7 +770,7 @@
 }
 
 .commercial-compact-contracts article > button:hover {
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-color: rgba(20, 35, 46, .26);
 }
 
@@ -788,7 +792,7 @@
 .commercial-table th {
   padding: 13px 16px;
   color: var(--muted);
-  background: #faf8f4;
+  background: var(--paper-light);
   border-bottom: 1px solid var(--line);
   font-size: .58rem;
   font-weight: 800;
@@ -904,7 +908,7 @@
 
 .commercial-shell .icon-button:hover {
   color: var(--ink);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-color: rgba(20, 35, 46, .26);
 }
 
@@ -976,7 +980,7 @@
 }
 
 .commercial-week > button:hover {
-  background: #faf8f4;
+  background: var(--paper-light);
 }
 
 .commercial-week > button.is-selected {
@@ -1046,7 +1050,7 @@
   gap: 6px;
   padding: 7px 10px;
   color: var(--muted);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-radius: 999px;
   font-size: .62rem;
 }
@@ -1090,7 +1094,7 @@
 
 .commercial-timeline__card {
   padding: 19px 21px;
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 14px;
   transition: border-color 180ms ease, box-shadow 180ms ease;
@@ -1125,7 +1129,7 @@
   gap: 5px;
   padding: 6px 8px;
   color: var(--muted);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-radius: 7px;
   font-size: .6rem;
   white-space: nowrap;
@@ -1184,7 +1188,7 @@
 .commercial-list-toolbar > span {
   padding: 7px 10px;
   color: var(--muted);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-radius: 999px;
   font-size: .64rem;
   white-space: nowrap;
@@ -1192,7 +1196,7 @@
 
 .commercial-search--inline {
   width: min(380px, 100%);
-  background: #faf8f4;
+  background: var(--paper-light);
 }
 
 .commercial-list-toolbar--filters {
@@ -1220,7 +1224,7 @@
 
 .commercial-filter-chips button:hover {
   color: var(--ink);
-  background: #f3f1ec;
+  background: var(--paper-deep);
 }
 
 .commercial-filter-chips button.is-active {
@@ -1433,7 +1437,7 @@
 }
 
 .commercial-contract-card > footer > button:hover {
-  background: #f3f1ec;
+  background: var(--paper-deep);
 }
 
 .commercial-contract-card > footer > div {
@@ -1669,7 +1673,7 @@
   min-width: 0;
   padding: 12px 13px;
   color: var(--ink);
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid rgba(20, 35, 46, .16);
   border-radius: 10px;
   outline: 0;
@@ -2146,7 +2150,7 @@
   align-items: center;
   gap: 13px;
   padding: 16px;
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 12px;
   text-align: left;
@@ -2188,7 +2192,7 @@
 .booking-service__duration {
   padding: 6px 8px;
   color: var(--muted);
-  background: #f3f1ec;
+  background: var(--paper-deep);
   border-radius: 999px;
   font-size: .6rem;
   font-weight: 700;
@@ -2212,7 +2216,7 @@
   justify-items: center;
   gap: 4px;
   padding: 10px 5px;
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 11px;
   transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
@@ -2262,7 +2266,7 @@
 .booking-time {
   min-height: 45px;
   color: var(--ink);
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 10px;
   font-size: .72rem;
@@ -2324,7 +2328,7 @@
   width: 100%;
   padding: 13px 14px;
   color: var(--ink);
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid rgba(20, 35, 46, .16);
   border-radius: 10px;
   outline: 0;
@@ -2480,7 +2484,7 @@
   width: 100%;
   padding: 12px 13px;
   color: var(--ink);
-  background: #faf8f4;
+  background: var(--paper-light);
   border: 1px solid var(--line);
   border-radius: 10px;
   outline: 0;
@@ -2626,12 +2630,15 @@
 @media (max-width: 960px) {
   .commercial-sidebar {
     width: 250px;
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform 220ms ease;
+    transition: transform 220ms ease, visibility 0s linear 220ms;
   }
 
   .commercial-shell.is-menu-open .commercial-sidebar {
+    visibility: visible;
     transform: translateX(0);
+    transition-delay: 0s;
   }
 
   .commercial-sidebar__close,
@@ -2777,10 +2784,6 @@
   .commercial-agenda-list > article > .status-badge {
     grid-column: 2;
     justify-self: start;
-  }
-
-  .commercial-recent-contracts .commercial-table-wrap {
-    display: none;
   }
 
   .commercial-compact-contracts {

@@ -43,6 +43,8 @@ import {
   formatCommercialDate,
   formatCurrency,
   fromDateKey,
+  getUpcomingMeetings,
+  matchesContractSearch,
   meetingStatusLabels,
   renderContractTemplate,
   toDateKey,
@@ -54,6 +56,7 @@ import {
   type ContractTemplate,
 } from '../data/commercial';
 import { loadCommercialData, resetCommercialData, saveCommercialData } from '../lib/commercialStorage';
+import { downloadFile } from '../lib/download';
 
 const basePath = '/sistemas/agenda-contratos';
 
@@ -66,7 +69,8 @@ type ModalState =
   | { type: 'contract-details'; id: string }
   | null;
 
-type ToastState = { id: number; message: string; tone: 'success' | 'error' } | null;
+type ToastDetail = { message: string; tone: 'success' | 'error' };
+type ToastState = (ToastDetail & { id: number }) | null;
 
 const navigation: { view: View; label: string; icon: LucideIcon; path: string }[] = [
   { view: 'overview', label: 'Visão geral', icon: LayoutDashboard, path: basePath },
@@ -78,6 +82,10 @@ const navigation: { view: View; label: string; icon: LucideIcon; path: string }[
 
 function makeId(prefix: string) {
   return globalThis.crypto?.randomUUID?.() ?? `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function dispatchCommercialToast(message: string, tone: ToastDetail['tone'] = 'success') {
+  window.dispatchEvent(new CustomEvent<ToastDetail>('commercial-toast', { detail: { message, tone } }));
 }
 
 function getView(pathname: string): View {
@@ -101,21 +109,69 @@ function startOfWeek(date: Date) {
   return addDays(date, -offset);
 }
 
-function CommercialShell({ view, children, onExport, onReset, search, onSearch }: { view: View; children: ReactNode; onExport: () => void; onReset: () => void; search: string; onSearch: (value: string) => void }) {
+function CommercialShell({ view, children, contracts, onExport, onReset, search, onSearch }: { view: View; children: ReactNode; contracts: CommercialContract[]; onExport: () => void; onReset: () => void; search: string; onSearch: (value: string) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const current = navigation.find((item) => item.view === view)!;
+  const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 960px)');
+    if (!menuOpen || !media.matches) {
+      if (menuOpen && !media.matches) setMenuOpen(false);
+      return;
+    }
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const focusable = () => Array.from(sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((element) => element.getClientRects().length > 0);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!media.matches) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const elements = focusable();
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!first || !last) {
+        event.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !sidebar.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !sidebar.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const onMediaChange = () => {
+      if (!media.matches) closeMenu();
+    };
+    sidebar.querySelector<HTMLElement>('.commercial-sidebar__close')?.focus();
+    document.addEventListener('keydown', onKeyDown);
+    media.addEventListener('change', onMediaChange);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      media.removeEventListener('change', onMediaChange);
+      triggerRef.current?.focus();
+    };
+  }, [menuOpen]);
 
   return (
     <div className={`commercial-shell${menuOpen ? ' is-menu-open' : ''}`}>
-      <button className="commercial-backdrop" type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)} />
-      <aside className="commercial-sidebar">
+      <button className="commercial-backdrop" type="button" aria-label="Fechar menu" onClick={closeMenu} />
+      <aside id="commercial-mobile-sidebar" ref={sidebarRef} className="commercial-sidebar" aria-label="Menu do sistema" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen ? true : undefined}>
         <div className="commercial-sidebar__brand">
           <Link to={basePath}><span className="commercial-sidebar__mark">V</span><span><strong>VISTANOLOGY</strong><small>AGENDA & CONTRATOS</small></span></Link>
-          <button className="commercial-sidebar__close" type="button" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
+          <button className="commercial-sidebar__close" type="button" aria-label="Fechar menu" onClick={closeMenu}><X size={20} /></button>
         </div>
         <div className="commercial-sidebar__label">Ambiente</div>
         <nav className="commercial-sidebar__nav" aria-label="Navegação do sistema">
@@ -137,16 +193,21 @@ function CommercialShell({ view, children, onExport, onReset, search, onSearch }
         </div>
       </aside>
 
-      <div className="commercial-frame">
+      <div className="commercial-frame" inert={menuOpen ? true : undefined}>
         <header className="commercial-topbar">
           <div className="commercial-topbar__title">
-            <button className="commercial-menu-trigger" type="button" aria-label="Abrir menu" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
+            <button ref={triggerRef} className="commercial-menu-trigger" type="button" aria-label="Abrir menu" aria-expanded={menuOpen} aria-controls="commercial-mobile-sidebar" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
             <div><small>Sistemas / Agenda & Contratos</small><strong>{current.label}</strong></div>
           </div>
-          <form className="commercial-search" role="search" onSubmit={(event) => { event.preventDefault(); navigate(`${basePath}/clientes`); }}>
+          <form className="commercial-search" role="search" onSubmit={(event) => {
+            event.preventDefault();
+            const query = search.trim();
+            const matchesContract = Boolean(query) && contracts.some((contract) => matchesContractSearch(contract, query));
+            navigate(matchesContract ? `${basePath}/contratos?q=${encodeURIComponent(query)}` : `${basePath}/clientes`);
+          }}>
             <Search size={17} aria-hidden="true" /><label className="sr-only" htmlFor="commercial-search">Buscar cliente ou contrato</label><input id="commercial-search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Buscar cliente ou contrato" />
           </form>
-          <div className="commercial-topbar__actions"><span className="commercial-demo-badge"><span /> Demonstração local</span><button type="button" aria-label="Notificações" onClick={() => window.dispatchEvent(new CustomEvent('commercial-toast', { detail: { message: 'Nenhuma notificação pendente.', tone: 'success' } }))}><Bell size={19} /></button><span className="commercial-avatar">VA</span></div>
+          <div className="commercial-topbar__actions"><span className="commercial-demo-badge"><span /> Demonstração local</span><button type="button" aria-label="Notificações" onClick={() => dispatchCommercialToast('Nenhuma notificação pendente.')}><Bell size={19} /></button><span className="commercial-avatar">VA</span></div>
         </header>
         <div className="commercial-workspace">{children}</div>
       </div>
@@ -177,8 +238,7 @@ function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIcon; tit
 
 function OverviewView({ data, onNewMeeting, onNewContract, onOpenContract }: { data: CommercialData; onNewMeeting: () => void; onNewContract: () => void; onOpenContract: (id: string) => void }) {
   const navigate = useNavigate();
-  const today = toDateKey(new Date());
-  const upcoming = data.meetings.filter((meeting) => meeting.date >= today && meeting.status !== 'cancelled').sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 4);
+  const upcoming = getUpcomingMeetings(data.meetings);
   const activeClients = data.clients.filter((client) => client.status === 'active').length;
   const pipeline = data.contracts.filter((contract) => contract.status === 'sent' || contract.status === 'draft').reduce((total, contract) => total + contract.value, 0);
   const accepted = data.contracts.filter((contract) => contract.status === 'accepted').reduce((total, contract) => total + contract.value, 0);
@@ -193,7 +253,7 @@ function OverviewView({ data, onNewMeeting, onNewContract, onOpenContract }: { d
       </section>
 
       <section className="commercial-metrics" aria-label="Resumo comercial">
-        <article><span className="commercial-metric__icon"><CalendarDays size={20} /></span><div><small>Próximas reuniões</small><strong>{data.meetings.filter((meeting) => meeting.date >= today && meeting.status !== 'cancelled').length}</strong><p>nos próximos dias</p></div></article>
+        <article><span className="commercial-metric__icon"><CalendarDays size={20} /></span><div><small>Próximas reuniões</small><strong>{upcoming.length}</strong><p>nos próximos dias</p></div></article>
         <article><span className="commercial-metric__icon"><Users size={20} /></span><div><small>Clientes ativos</small><strong>{activeClients}</strong><p>relacionamentos em curso</p></div></article>
         <article><span className="commercial-metric__icon commercial-metric__icon--gold"><DollarSign size={20} /></span><div><small>Pipeline</small><strong>{formatCurrency(pipeline)}</strong><p>em propostas e rascunhos</p></div></article>
         <article><span className="commercial-metric__icon commercial-metric__icon--green"><CheckCircle2 size={20} /></span><div><small>Contratos aceitos</small><strong>{formatCurrency(accepted)}</strong><p>fechados neste workspace</p></div></article>
@@ -203,7 +263,7 @@ function OverviewView({ data, onNewMeeting, onNewContract, onOpenContract }: { d
         <section className="commercial-panel commercial-panel--agenda">
           <header className="commercial-panel__header"><div><p>Agenda</p><h2>Próximos encontros</h2></div><Link to={`${basePath}/agenda`}>Ver agenda <ArrowUpRight size={15} /></Link></header>
           <div className="commercial-agenda-list">
-            {upcoming.length ? upcoming.map((meeting) => (
+            {upcoming.length ? upcoming.slice(0, 4).map((meeting) => (
               <article key={meeting.id}>
                 <div className="commercial-agenda-list__date"><strong>{fromDateKey(meeting.date).getDate()}</strong><span>{new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(fromDateKey(meeting.date)).replace('.', '')}</span></div>
                 <div className="commercial-agenda-list__info"><strong>{meeting.title}</strong><span>{meeting.clientName} · {meeting.time} · {meeting.duration} min</span></div>
@@ -279,7 +339,7 @@ function AgendaView({ data, onNew, onEdit, onDelete, onStatus }: { data: Commerc
           {week.map((date) => {
             const key = toDateKey(date);
             const count = data.meetings.filter((meeting) => meeting.date === key && meeting.status !== 'cancelled').length;
-            return <button key={key} type="button" className={`${key === selectedDate ? 'is-selected' : ''}${key === today ? ' is-today' : ''}`} aria-current={key === today ? 'date' : undefined} onClick={() => setSelectedDate(key)}><small>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(date).replace('.', '')}</small><strong>{date.getDate()}</strong><span>{count ? `${count} ${count === 1 ? 'reunião' : 'reuniões'}` : 'livre'}</span></button>;
+            return <button key={key} type="button" className={`${key === selectedDate ? 'is-selected' : ''}${key === today ? ' is-today' : ''}`} aria-current={key === today ? 'date' : undefined} aria-pressed={key === selectedDate} onClick={() => setSelectedDate(key)}><small>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(date).replace('.', '')}</small><strong>{date.getDate()}</strong><span>{count ? `${count} ${count === 1 ? 'reunião' : 'reuniões'}` : 'livre'}</span></button>;
           })}
         </div>
         <div className="commercial-day-heading"><div><h3>{capitalizeFirst(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }).format(selected))}</h3><p>{meetings.length} {meetings.length === 1 ? 'encontro agendado' : 'encontros agendados'}</p></div><span><Clock3 size={16} /> Horário local</span></div>
@@ -318,14 +378,18 @@ function ContractsView({ data, search, onSearch, onNew, onEdit, onOpen, onDelete
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedStatus = searchParams.get('status');
   const filter: 'all' | ContractStatus = requestedStatus === 'draft' || requestedStatus === 'sent' || requestedStatus === 'accepted' || requestedStatus === 'declined' ? requestedStatus : 'all';
-  const setFilter = (value: 'all' | ContractStatus) => setSearchParams(value === 'all' ? {} : { status: value }, { replace: true });
-  const normalized = search.trim().toLocaleLowerCase('pt-BR');
-  const contracts = data.contracts.filter((contract) => (filter === 'all' || contract.status === filter) && `${contract.title} ${contract.clientName} ${contract.number}`.toLocaleLowerCase('pt-BR').includes(normalized));
+  const setFilter = (value: 'all' | ContractStatus) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === 'all') next.delete('status');
+    else next.set('status', value);
+    setSearchParams(next, { replace: true });
+  };
+  const contracts = data.contracts.filter((contract) => (filter === 'all' || contract.status === filter) && matchesContractSearch(contract, search));
   return (
     <>
       <header className="commercial-page-header"><div><p className="commercial-eyebrow">Documentos e propostas</p><h1>Contratos</h1><p>Crie, envie e acompanhe o aceite dos seus documentos comerciais.</p></div><button className="button button--primary" type="button" onClick={onNew}><Plus size={16} /> Novo contrato</button></header>
       <section className="commercial-panel commercial-contracts">
-        <header className="commercial-list-toolbar commercial-list-toolbar--filters"><div className="commercial-search commercial-search--inline"><Search size={17} /><label className="sr-only" htmlFor="contract-search">Buscar contratos</label><input id="contract-search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Buscar contrato, cliente ou número" /></div><div className="commercial-filter-chips" aria-label="Filtrar contratos">{([['all', 'Todos'], ['draft', 'Rascunhos'], ['sent', 'Enviados'], ['accepted', 'Aceitos']] as const).map(([value, label]) => <button key={value} type="button" className={filter === value ? 'is-active' : ''} onClick={() => setFilter(value)}>{label}</button>)}</div></header>
+        <header className="commercial-list-toolbar commercial-list-toolbar--filters"><div className="commercial-search commercial-search--inline"><Search size={17} /><label className="sr-only" htmlFor="contract-search">Buscar contratos</label><input id="contract-search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Buscar contrato, cliente ou número" /></div><div className="commercial-filter-chips" aria-label="Filtrar contratos">{([['all', 'Todos'], ['draft', 'Rascunhos'], ['sent', 'Enviados'], ['accepted', 'Aceitos']] as const).map(([value, label]) => <button key={value} type="button" className={filter === value ? 'is-active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div></header>
         {contracts.length ? <div className="commercial-contract-grid">{contracts.map((contract) => <article className="commercial-contract-card" key={contract.id}><header><span className="commercial-contract-card__icon"><FileText size={21} /></span><span className={`status-badge status-badge--${contract.status}`}>{contractStatusLabels[contract.status]}</span></header><small>{contract.number}</small><h2>{contract.title}</h2><p>{contract.clientName}</p><div className="commercial-contract-card__value"><strong>{formatCurrency(contract.value)}</strong><span>válido até {formatCommercialDate(contract.validUntil)}</span></div><footer><button type="button" onClick={() => onOpen(contract.id)}>Abrir documento <ArrowUpRight size={15} /></button><div><button className="icon-button" type="button" aria-label={`Editar ${contract.title}`} onClick={() => onEdit(contract)}><Pencil size={15} /></button><button className="icon-button icon-button--danger" type="button" aria-label={`Excluir ${contract.title}`} onClick={() => onDelete(contract)}><Trash2 size={15} /></button></div></footer></article>)}</div> : <EmptyState icon={FileText} title="Nenhum contrato neste filtro" text="Escolha outro status ou crie um novo documento." action={<button className="button button--primary button--small" type="button" onClick={onNew}><Plus size={15} /> Novo contrato</button>} />}
       </section>
     </>
@@ -426,16 +490,32 @@ function ContractDetailsDialog({ contract, onClose, onEdit, onDelete, onSend, on
 
 export function CommercialPage() {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const view = getView(location.pathname);
   const [data, setData] = useState<CommercialData>(loadCommercialData);
   const [modal, setModal] = useState<ModalState>(null);
   const [toast, setToast] = useState<ToastState>(null);
   const [search, setSearch] = useState('');
+  const contractQuery = searchParams.get('q') ?? '';
+
+  useEffect(() => {
+    if (view === 'contratos') setSearch(contractQuery);
+  }, [view, contractQuery]);
+
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    if (view !== 'contratos') return;
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
 
   const notify = (message: string, tone: 'success' | 'error' = 'success') => setToast({ id: Date.now(), message, tone });
   useEffect(() => {
     const listener = (event: Event) => {
-      const detail = (event as CustomEvent<{ message: string; tone: 'success' | 'error' }>).detail;
+      const detail = (event as CustomEvent<ToastDetail>).detail;
+      if (!detail || typeof detail.message !== 'string' || !['success', 'error'].includes(detail.tone)) return;
       setToast({ id: Date.now(), ...detail });
     };
     window.addEventListener('commercial-toast', listener);
@@ -448,21 +528,20 @@ export function CommercialPage() {
   }, [toast]);
 
   const commit = (next: CommercialData, message: string) => {
-    if (!saveCommercialData(next)) { notify('Não foi possível salvar os dados neste navegador.', 'error'); return; }
+    if (!saveCommercialData(next)) { notify('Não foi possível salvar os dados neste navegador.', 'error'); return false; }
     setData(next);
     notify(message);
+    return true;
   };
 
   const saveMeeting = (meeting: CommercialMeeting) => {
     const exists = data.meetings.some((item) => item.id === meeting.id);
-    commit({ ...data, meetings: exists ? data.meetings.map((item) => item.id === meeting.id ? meeting : item) : [...data.meetings, meeting] }, exists ? 'Reunião atualizada.' : 'Reunião agendada.');
-    setModal(null);
+    if (commit({ ...data, meetings: exists ? data.meetings.map((item) => item.id === meeting.id ? meeting : item) : [...data.meetings, meeting] }, exists ? 'Reunião atualizada.' : 'Reunião agendada.')) setModal(null);
   };
 
   const saveClient = (client: CommercialClient) => {
     const exists = data.clients.some((item) => item.id === client.id);
-    commit({ ...data, clients: exists ? data.clients.map((item) => item.id === client.id ? client : item) : [...data.clients, client] }, exists ? 'Cliente atualizado.' : 'Cliente cadastrado.');
-    setModal(null);
+    if (commit({ ...data, clients: exists ? data.clients.map((item) => item.id === client.id ? client : item) : [...data.clients, client] }, exists ? 'Cliente atualizado.' : 'Cliente cadastrado.')) setModal(null);
   };
 
   const saveContract = (values: ContractFormValues) => {
@@ -470,11 +549,14 @@ export function CommercialPage() {
     const selectedTemplate = contractTemplates.find((template) => template.id === values.templateId) ?? contractTemplates[0];
     const company = data.clients.find((client) => client.id === values.clientId)?.company ?? '';
     const now = new Date();
+    const year = String(now.getFullYear());
     const contract: CommercialContract = current
       ? { ...current, ...values, updatedAt: now.toISOString() }
-      : { ...createCommercialContract(selectedTemplate, { clientName: values.clientName, company, title: values.title, value: values.value, validUntil: values.validUntil }, data.contracts.length, now), ...values };
-    commit({ ...data, contracts: current ? data.contracts.map((item) => item.id === current.id ? contract : item) : [...data.contracts, contract] }, current ? 'Contrato atualizado.' : 'Contrato criado como rascunho.');
-    setModal(null);
+      : { ...createCommercialContract(selectedTemplate, { clientName: values.clientName, company, title: values.title, value: values.value, validUntil: values.validUntil }, data.contracts, now, data.contractSequences[year] ?? 0), ...values };
+    const contractSequences = current
+      ? data.contractSequences
+      : { ...data.contractSequences, [year]: Number(contract.number.slice(`VST-${year}-`.length)) };
+    if (commit({ ...data, contractSequences, contracts: current ? data.contracts.map((item) => item.id === current.id ? contract : item) : [...data.contracts, contract] }, current ? 'Contrato atualizado.' : 'Contrato criado como rascunho.')) setModal(null);
   };
 
   const deleteMeeting = (meeting: CommercialMeeting) => {
@@ -489,8 +571,7 @@ export function CommercialPage() {
 
   const deleteContract = (contract: CommercialContract) => {
     if (!window.confirm(`Excluir o contrato “${contract.title}”?`)) return;
-    commit({ ...data, contracts: data.contracts.filter((item) => item.id !== contract.id) }, 'Contrato excluído.');
-    setModal(null);
+    if (commit({ ...data, contracts: data.contracts.filter((item) => item.id !== contract.id) }, 'Contrato excluído.')) setModal(null);
   };
 
   const updateMeetingStatus = (meeting: CommercialMeeting, status: CommercialMeeting['status']) => {
@@ -513,13 +594,7 @@ export function CommercialPage() {
   };
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `vistanology-agenda-contratos-${toDateKey(new Date())}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadFile(JSON.stringify(data, null, 2), `vistanology-agenda-contratos-${toDateKey(new Date())}.json`, 'application/json');
     notify('Backup dos dados exportado.');
   };
 
@@ -528,6 +603,9 @@ export function CommercialPage() {
     const next = resetCommercialData();
     setData(next);
     setSearch('');
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('q');
+    setSearchParams(nextParams, { replace: true });
     setModal(null);
     notify('Demonstração restaurada.');
   };
@@ -536,13 +614,13 @@ export function CommercialPage() {
   const metrics = useMemo(() => data.contracts.length, [data.contracts.length]);
 
   return (
-    <CommercialShell view={view} onExport={exportData} onReset={resetDemo} search={search} onSearch={setSearch}>
+    <CommercialShell view={view} contracts={data.contracts} onExport={exportData} onReset={resetDemo} search={search} onSearch={updateSearch}>
       <Seo title="Agenda & Contratos" description="Sistema comercial Vistanology para organizar clientes, reuniões, propostas e contratos com aceite digital." path={location.pathname} noIndex />
       <div className="commercial-content" data-contract-count={metrics}>
         {view === 'overview' && <OverviewView data={data} onNewMeeting={() => setModal({ type: 'meeting' })} onNewContract={() => setModal({ type: 'contract' })} onOpenContract={(id) => setModal({ type: 'contract-details', id })} />}
         {view === 'agenda' && <AgendaView data={data} onNew={() => setModal({ type: 'meeting' })} onEdit={(item) => setModal({ type: 'meeting', item })} onDelete={deleteMeeting} onStatus={updateMeetingStatus} />}
         {view === 'clientes' && <ClientsView data={data} search={search} onSearch={setSearch} onNew={() => setModal({ type: 'client' })} onEdit={(item) => setModal({ type: 'client', item })} onDelete={deleteClient} />}
-        {view === 'contratos' && <ContractsView data={data} search={search} onSearch={setSearch} onNew={() => setModal({ type: 'contract' })} onEdit={(item) => setModal({ type: 'contract', item })} onOpen={(id) => setModal({ type: 'contract-details', id })} onDelete={deleteContract} />}
+        {view === 'contratos' && <ContractsView data={data} search={search} onSearch={updateSearch} onNew={() => setModal({ type: 'contract' })} onEdit={(item) => setModal({ type: 'contract', item })} onOpen={(id) => setModal({ type: 'contract-details', id })} onDelete={deleteContract} />}
         {view === 'modelos' && <TemplatesView onUse={(template) => setModal({ type: 'contract', template })} />}
       </div>
 

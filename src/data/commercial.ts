@@ -54,6 +54,7 @@ export type CommercialData = {
   clients: CommercialClient[];
   meetings: CommercialMeeting[];
   contracts: CommercialContract[];
+  contractSequences: Record<string, number>;
 };
 
 export type ContractTemplate = {
@@ -199,6 +200,53 @@ export function addDays(date: Date, amount: number) {
   return next;
 }
 
+function localDateTime(date: string, time: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const result = fromDateKey(date);
+  if (Number.isNaN(result.getTime()) || toDateKey(result) !== date) return null;
+  result.setHours(Number(time.slice(0, 2)), Number(time.slice(3, 5)), 0, 0);
+  return result;
+}
+
+export function isContractExpired(validUntil: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) return true;
+  const validDate = fromDateKey(validUntil);
+  if (Number.isNaN(validDate.getTime()) || toDateKey(validDate) !== validUntil) return true;
+  const expiresAt = addDays(validDate, 1);
+  return now.getTime() >= expiresAt.getTime();
+}
+
+export function getNextContractNumber(contracts: readonly Pick<CommercialContract, 'number'>[], now = new Date(), sequence = 0) {
+  const prefix = `VST-${now.getFullYear()}-`;
+  const storedSequence = Number.isFinite(sequence) && sequence > 0 ? Math.floor(sequence) : 0;
+  const highest = contracts.reduce((max, contract) => {
+    if (!contract.number.startsWith(prefix)) return max;
+    const suffix = contract.number.slice(prefix.length);
+    return /^\d+$/.test(suffix) ? Math.max(max, Number(suffix)) : max;
+  }, storedSequence);
+  return `${prefix}${String(highest + 1).padStart(3, '0')}`;
+}
+
+export function isBookingSlotInFuture(date: string, time: string, duration: number, now = new Date()) {
+  const start = localDateTime(date, time);
+  return Boolean(start && Number.isFinite(duration) && duration > 0 && start.getTime() > now.getTime());
+}
+
+export function getUpcomingMeetings(meetings: readonly CommercialMeeting[], now = new Date()) {
+  return meetings
+    .filter((meeting) => {
+      if (meeting.status !== 'pending' && meeting.status !== 'confirmed') return false;
+      const start = localDateTime(meeting.date, meeting.time);
+      return Boolean(start && start.getTime() > now.getTime());
+    })
+    .sort((a, b) => (localDateTime(a.date, a.time)?.getTime() ?? 0) - (localDateTime(b.date, b.time)?.getTime() ?? 0));
+}
+
+export function matchesContractSearch(contract: CommercialContract, query: string) {
+  const normalized = query.trim().toLocaleLowerCase('pt-BR');
+  return [contract.number, contract.title, contract.clientName].some((value) => value.toLocaleLowerCase('pt-BR').includes(normalized));
+}
+
 export function formatCommercialDate(value: string, options?: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('pt-BR', options ?? { day: '2-digit', month: 'short', year: 'numeric' }).format(fromDateKey(value));
 }
@@ -214,13 +262,14 @@ export function renderContractTemplate(content: string, values: Record<string, s
 export function createCommercialContract(
   template: ContractTemplate,
   values: { clientName: string; company: string; title: string; value: number; validUntil: string },
-  index: number,
+  existingContracts: readonly Pick<CommercialContract, 'number'>[],
   now = new Date(),
+  sequence = 0,
 ): CommercialContract {
   const timestamp = now.toISOString();
   return {
     id: globalThis.crypto?.randomUUID?.() ?? `contract-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    number: `VST-${now.getFullYear()}-${String(index + 1).padStart(3, '0')}`,
+    number: getNextContractNumber(existingContracts, now, sequence),
     clientId: null,
     clientName: values.clientName,
     clientEmail: '',
@@ -256,12 +305,11 @@ export function createDemoCommercialData(now = new Date()): CommercialData {
     { id: 'demo-meeting-4', clientId: clients[3].id, title: 'Sessão de consultoria', clientName: clients[3].name, email: clients[3].email, phone: '', date: toDateKey(addDays(now, 3)), time: '09:30', duration: 60, modality: 'online', status: 'confirmed', notes: '', createdAt: timestamp },
   ];
 
-  const contracts: CommercialContract[] = [
-    { ...createCommercialContract(contractTemplates[0], { clientName: clients[0].name, company: clients[0].company, title: 'Desenvolvimento de presença digital', value: 4800, validUntil: toDateKey(addDays(now, 10)) }, 0, now), id: 'demo-contract-1', clientId: clients[0].id, clientEmail: clients[0].email, status: 'sent', sentAt: timestamp },
-    { ...createCommercialContract(contractTemplates[1], { clientName: clients[1].name, company: clients[1].company, title: 'Consultoria estratégica trimestral', value: 3200, validUntil: toDateKey(addDays(now, 7)) }, 1, now), id: 'demo-contract-2', clientId: clients[1].id, clientEmail: clients[1].email, status: 'accepted', acceptedAt: timestamp, acceptedBy: clients[1].name, acceptanceEmail: clients[1].email },
-    { ...createCommercialContract(contractTemplates[0], { clientName: clients[2].name, company: clients[2].company, title: 'Criação de site institucional', value: 7800, validUntil: toDateKey(addDays(now, 15)) }, 2, now), id: 'demo-contract-3', clientId: clients[2].id, clientEmail: clients[2].email },
-    { ...createCommercialContract(contractTemplates[2], { clientName: clients[3].name, company: clients[3].company, title: 'Parceria de indicações', value: 2500, validUntil: toDateKey(addDays(now, 20)) }, 3, now), id: 'demo-contract-4', clientId: clients[3].id, clientEmail: clients[3].email, status: 'accepted', acceptedAt: timestamp, acceptedBy: clients[3].name, acceptanceEmail: clients[3].email },
-  ];
+  const contracts: CommercialContract[] = [];
+  contracts.push({ ...createCommercialContract(contractTemplates[0], { clientName: clients[0].name, company: clients[0].company, title: 'Desenvolvimento de presença digital', value: 4800, validUntil: toDateKey(addDays(now, 10)) }, contracts, now), id: 'demo-contract-1', clientId: clients[0].id, clientEmail: clients[0].email, status: 'sent', sentAt: timestamp });
+  contracts.push({ ...createCommercialContract(contractTemplates[1], { clientName: clients[1].name, company: clients[1].company, title: 'Consultoria estratégica trimestral', value: 3200, validUntil: toDateKey(addDays(now, 7)) }, contracts, now), id: 'demo-contract-2', clientId: clients[1].id, clientEmail: clients[1].email, status: 'accepted', acceptedAt: timestamp, acceptedBy: clients[1].name, acceptanceEmail: clients[1].email });
+  contracts.push({ ...createCommercialContract(contractTemplates[0], { clientName: clients[2].name, company: clients[2].company, title: 'Criação de site institucional', value: 7800, validUntil: toDateKey(addDays(now, 15)) }, contracts, now), id: 'demo-contract-3', clientId: clients[2].id, clientEmail: clients[2].email });
+  contracts.push({ ...createCommercialContract(contractTemplates[2], { clientName: clients[3].name, company: clients[3].company, title: 'Parceria de indicações', value: 2500, validUntil: toDateKey(addDays(now, 20)) }, contracts, now), id: 'demo-contract-4', clientId: clients[3].id, clientEmail: clients[3].email, status: 'accepted', acceptedAt: timestamp, acceptedBy: clients[3].name, acceptanceEmail: clients[3].email });
 
-  return { clients, meetings, contracts };
+  return { clients, meetings, contracts, contractSequences: { [String(now.getFullYear())]: contracts.length } };
 }

@@ -1,19 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { socialProfessionPresets } from './socialProfessions';
-import { applySpecialtyPreset, createProject, getSpecialtyPreset, projectPresets, specialtyPresets, templates } from './studio';
+import { reviewProject } from '../lib/projectReview';
+import { applySpecialtyPreset, createDefaultAppearance, createProject, getSpecialtyPreset, presetCategories, projectPresets, socialProfessionPresets, specialtyPresets, templates } from './studio';
 
 describe('medical studio data', () => {
-  it('provides four reusable templates and twelve specialty presets', () => {
+  it('provides four reusable templates and two hundred categorized profession presets', () => {
     expect(templates.map((template) => template.id)).toEqual(['editorial', 'clinical', 'impact', 'minimal']);
-    expect(specialtyPresets).toHaveLength(12);
-    expect(socialProfessionPresets).toHaveLength(8);
-    expect(projectPresets).toHaveLength(20);
-    expect(new Set(projectPresets.map((preset) => preset.id)).size).toBe(20);
+    expect(specialtyPresets).toHaveLength(120);
+    expect(socialProfessionPresets).toHaveLength(80);
+    expect(projectPresets).toHaveLength(200);
+    expect(new Set(projectPresets.map((preset) => preset.id)).size).toBe(200);
+    expect(presetCategories).toHaveLength(15);
+  });
+
+  it('keeps catalog identities distinct and every preset searchable by category', () => {
+    const categoryIds = new Set(presetCategories.map((category) => category.id));
+    const normalizedNames = projectPresets.map((preset) => preset.doctorName.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR'));
+    expect(new Set(normalizedNames).size).toBe(projectPresets.length);
+    for (const presets of [specialtyPresets, socialProfessionPresets]) {
+      const professionNames = presets.map((preset) => preset.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR'));
+      expect(new Set(professionNames).size).toBe(presets.length);
+      expect(new Set(presets.map((preset) => preset.category))).toEqual(categoryIds);
+    }
+    projectPresets.forEach((preset) => {
+      expect(categoryIds.has(preset.category)).toBe(true);
+      expect(preset.keywords.length).toBeGreaterThanOrEqual(2);
+      expect(preset.keywords.every((keyword) => keyword.trim().length >= 3)).toBe(true);
+    });
+  });
+
+  it('creates ready-to-edit content for every preset except the required contact', () => {
+    const incompletePresets = projectPresets.flatMap((preset) => {
+      const review = reviewProject(createProject('editorial', preset.id));
+      const missing = review.checks.filter((check) => !check.complete).map((check) => check.id);
+      return missing.length === 1 && missing[0] === 'contact' && review.score === 85 ? [] : [{ id: preset.id, missing, score: review.score }];
+    });
+    expect(incompletePresets).toEqual([]);
+  });
+
+  it('defines a distinct default composition for each template', () => {
+    expect(createDefaultAppearance('editorial')).toEqual({ heroLayout: 'split', photoShape: 'arch', serviceStyle: 'cards', showHeroBadge: true });
+    expect(createDefaultAppearance('clinical')).toEqual({ heroLayout: 'split', photoShape: 'rounded', serviceStyle: 'cards', showHeroBadge: true });
+    expect(createDefaultAppearance('impact')).toEqual({ heroLayout: 'split', photoShape: 'square', serviceStyle: 'cards', showHeroBadge: false });
+    expect(createDefaultAppearance('minimal')).toEqual({ heroLayout: 'compact', photoShape: 'rounded', serviceStyle: 'list', showHeroBadge: false });
   });
 
   it('creates a complete editable project with unique identifiers', () => {
     const project = createProject('minimal', 'pediatria');
-    expect(project.version).toBe(3);
+    expect(project.version).toBe(4);
     expect(project.contactMode).toBe('complete');
     expect(project.templateId).toBe('minimal');
     expect(project.profile.specialty).toBe('Pediatria');
@@ -29,7 +62,7 @@ describe('medical studio data', () => {
 
   it('creates a social project with only WhatsApp and Instagram contacts', () => {
     const project = createProject('minimal', 'personal-trainer');
-    expect(project.version).toBe(3);
+    expect(project.version).toBe(4);
     expect(project.contactMode).toBe('social');
     expect(project.name).toBe('Novo site social — Personal trainer');
     expect(project.profile.doctorName).toBe('Rafa Moura');
@@ -68,7 +101,7 @@ describe('medical studio data', () => {
   it('recognizes specialty names without case or surrounding spaces', () => {
     expect(getSpecialtyPreset('  GINECOLOGIA ')?.id).toBe('ginecologia');
     expect(getSpecialtyPreset('medicina-do-trabalho')?.name).toBe('Medicina do trabalho');
-    expect(getSpecialtyPreset('Medicina esportiva')).toBeUndefined();
+    expect(getSpecialtyPreset('Medicina esportiva')?.id).toBe('medicina-esportiva');
   });
 
   it('adapts content and colors without replacing the professional identity', () => {

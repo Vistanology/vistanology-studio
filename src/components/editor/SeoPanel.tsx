@@ -1,7 +1,7 @@
 import { Check, ImageDown, LoaderCircle } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import type { SiteProject } from '../../data/studio';
-import { normalizeWhatsapp } from '../../lib/contact';
+import { hasValidContact, isSeoDescriptionComplete, isSeoTitleComplete, isValidSiteUrl, SEO_DESCRIPTION_MAX_LENGTH, SEO_DESCRIPTION_MIN_LENGTH, SEO_TITLE_MAX_LENGTH, SEO_TITLE_MIN_LENGTH } from '../../lib/projectQuality';
 import { EditorGroup, TextField } from './EditorFields';
 
 type SeoPanelProps = {
@@ -12,26 +12,16 @@ type SeoPanelProps = {
   shareCardError: string;
 };
 
-function validSiteUrl(value: string) {
-  if (!value.trim()) return true;
-  try {
-    const url = new URL(value.trim());
-    return ['http:', 'https:'].includes(url.protocol);
-  } catch {
-    return false;
-  }
-}
-
 export function SeoPanel({ project, onChange, onExportShareCard, exportingShareCard, shareCardError }: SeoPanelProps) {
   const social = project.contactMode === 'social';
   const title = project.seo.title.trim() || `${project.profile.doctorName} — ${project.profile.specialty}`;
   const description = project.seo.description.trim() || project.content.heroDescription;
   const checks = [
-    { label: 'Título com 30 a 60 caracteres', ready: title.length >= 30 && title.length <= 60, detail: `${title.length} caracteres` },
-    { label: 'Descrição com 70 a 160 caracteres', ready: description.length >= 70 && description.length <= 160, detail: `${description.length} caracteres` },
+    { label: `Título com ${SEO_TITLE_MIN_LENGTH} a ${SEO_TITLE_MAX_LENGTH} caracteres`, ready: isSeoTitleComplete(title), detail: `${title.length} caracteres` },
+    { label: `Descrição com ${SEO_DESCRIPTION_MIN_LENGTH} a ${SEO_DESCRIPTION_MAX_LENGTH} caracteres`, ready: isSeoDescriptionComplete(description), detail: `${description.length} caracteres` },
     { label: 'Foto com descrição acessível', ready: Boolean(project.profile.photoAlt.trim()) },
-    { label: social ? 'WhatsApp ou Instagram válido' : 'WhatsApp ou telefone preenchido', ready: social ? Boolean(normalizeWhatsapp(project.contact.whatsapp) || project.contact.instagram.trim()) : Boolean(normalizeWhatsapp(project.contact.whatsapp) || project.contact.phone.trim()) },
-    { label: 'URL pública válida', ready: validSiteUrl(project.seo.siteUrl), detail: project.seo.siteUrl.trim() ? undefined : 'Opcional até a publicação' },
+    { label: social ? 'WhatsApp ou Instagram válido' : 'WhatsApp, telefone ou e-mail válido', ready: hasValidContact(project) },
+    { label: 'URL pública válida', ready: isValidSiteUrl(project.seo.siteUrl), detail: project.seo.siteUrl.trim() ? undefined : 'Opcional até a publicação' },
   ];
   const previewStyle = {
     '--share-deep': project.theme.deep,
@@ -42,10 +32,10 @@ export function SeoPanel({ project, onChange, onExportShareCard, exportingShareC
   return (
     <>
       <EditorGroup title="SEO e compartilhamento" description="Controle como o site aparece no Google, WhatsApp e redes sociais.">
-        <TextField label="Título para busca" value={project.seo.title} onChange={(value) => onChange({ ...project, seo: { ...project.seo, title: value } })} maxLength={60} help="Recomendado: 30 a 60 caracteres." />
-        <TextField label="Descrição para busca" value={project.seo.description} onChange={(value) => onChange({ ...project, seo: { ...project.seo, description: value } })} multiline maxLength={160} help="Recomendado: 70 a 160 caracteres." />
+        <TextField label="Título para busca" value={project.seo.title} onChange={(value) => onChange({ ...project, seo: { ...project.seo, title: value } })} maxLength={SEO_TITLE_MAX_LENGTH} help={`Recomendado: ${SEO_TITLE_MIN_LENGTH} a ${SEO_TITLE_MAX_LENGTH} caracteres.`} />
+        <TextField label="Descrição para busca" value={project.seo.description} onChange={(value) => onChange({ ...project, seo: { ...project.seo, description: value } })} multiline maxLength={SEO_DESCRIPTION_MAX_LENGTH} help={`Recomendado: ${SEO_DESCRIPTION_MIN_LENGTH} a ${SEO_DESCRIPTION_MAX_LENGTH} caracteres.`} />
         <TextField label="URL pública do site" value={project.seo.siteUrl} onChange={(value) => onChange({ ...project, seo: { ...project.seo, siteUrl: value } })} type="url" placeholder="https://www.clinica.com.br" help="Usada no endereço canônico, Open Graph e dados estruturados." />
-        {!validSiteUrl(project.seo.siteUrl) && <p className="form-note form-note--error" role="alert">Informe uma URL completa com HTTP ou HTTPS.</p>}
+        {!isValidSiteUrl(project.seo.siteUrl) && <p className="form-note form-note--error" role="alert">Informe uma URL completa com HTTP ou HTTPS.</p>}
         <div className="editor-share-preview" style={previewStyle} aria-label="Prévia do cartão social">
           <span>{project.profile.specialty}</span>
           <strong>{title}</strong>

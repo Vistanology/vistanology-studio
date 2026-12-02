@@ -1,4 +1,5 @@
 import type { SiteProject } from '../data/studio';
+import { professionalInitials, slugify } from './sitePresentation';
 
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
@@ -20,19 +21,8 @@ function normalizeText(value: string) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-function slugify(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100)
-    .replace(/-+$/g, '') || 'site-medico';
-}
-
 export function shareCardFilename(project: SiteProject): string {
-  return `${slugify(project.profile.clinicName || project.profile.doctorName)}-compartilhamento.png`;
+  return `${slugify(project.profile.clinicName || project.profile.doctorName, 100)}-compartilhamento.png`;
 }
 
 function withAlpha(hex: string, alpha: number) {
@@ -42,17 +32,6 @@ function withAlpha(hex: string, alpha: number) {
   const green = Number.parseInt(value.slice(2, 4), 16);
   const blue = Number.parseInt(value.slice(4, 6), 16);
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-}
-
-function professionalInitials(name: string) {
-  const parts = normalizeText(name)
-    .split(' ')
-    .filter(Boolean)
-    .filter((part) => !/^(dr|drs|dra|prof|profa)\.?$/i.test(part));
-  const letters = parts.map((part) => Array.from(part)[0]).filter((letter): letter is string => Boolean(letter));
-  if (letters.length === 0) return '';
-  const selected = letters.length > 1 ? [letters[0], letters[letters.length - 1]] : letters;
-  return selected.join('').toLocaleUpperCase('pt-BR');
 }
 
 function ellipsize(context: CanvasRenderingContext2D, value: string, maxWidth: number) {

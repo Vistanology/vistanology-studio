@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GeneratedSite } from '../components/GeneratedSite';
 import type { SiteProject } from '../data/studio';
-import { normalizeWhatsapp } from './contact';
+import { resolveSiteContacts } from './siteContacts';
+import { absoluteSiteAsset, normalizeSiteUrl, professionalInitials } from './sitePresentation';
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -13,29 +14,6 @@ function escapeHtml(value: string) {
   })[character] ?? character);
 }
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? parts.at(-1)?.[0] ?? '' : ''}`.toUpperCase() || 'V';
-}
-
-function normalizeSiteUrl(value: string) {
-  if (!value.trim()) return '';
-  try {
-    const url = new URL(value.trim());
-    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : '';
-  } catch {
-    return '';
-  }
-}
-
-function absoluteAsset(source: string, siteUrl: string) {
-  if (!source || source.startsWith('data:') || !siteUrl) return '';
-  try {
-    return new URL(source, siteUrl).toString();
-  } catch {
-    return '';
-  }
-}
 
 function jsonForHtml(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
@@ -46,11 +24,9 @@ export function generateSiteDocument(project: SiteProject) {
   const title = project.seo.title.trim() || `${project.profile.doctorName} — ${project.profile.specialty}`;
   const description = project.seo.description.trim() || project.content.heroDescription;
   const siteUrl = normalizeSiteUrl(project.seo.siteUrl);
-  const image = absoluteAsset(project.profile.photo, siteUrl);
-  const instagram = project.contact.instagram.trim().replace(/^@/, '');
-  const instagramUrl = instagram ? `https://www.instagram.com/${encodeURIComponent(instagram)}/` : '';
-  const social = project.contactMode === 'social';
-  const monogram = initials(project.profile.doctorName || project.profile.clinicName);
+  const image = absoluteSiteAsset(project.profile.photo, siteUrl);
+  const { social, phone, whatsapp, instagramUrl } = resolveSiteContacts(project);
+  const monogram = professionalInitials(project.profile.doctorName || project.profile.clinicName) || 'V';
   const favicon = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="${project.theme.deep}"/><text x="32" y="41" text-anchor="middle" font-family="Georgia,serif" font-size="25" fill="#fff">${monogram}</text></svg>`)}`;
   const schema = {
     '@context': 'https://schema.org',
@@ -58,7 +34,7 @@ export function generateSiteDocument(project: SiteProject) {
     name: project.profile.clinicName || project.profile.doctorName,
     description,
     ...(image ? { image } : {}),
-    ...(!social && (project.contact.phone || normalizeWhatsapp(project.contact.whatsapp)) ? { telephone: project.contact.phone || normalizeWhatsapp(project.contact.whatsapp) } : {}),
+    ...(!social && (phone || whatsapp) ? { telephone: phone || whatsapp } : {}),
     ...(!social && project.contact.email ? { email: project.contact.email } : {}),
     ...(siteUrl ? { url: siteUrl } : {}),
     ...(instagramUrl ? { sameAs: [instagramUrl] } : {}),
@@ -163,26 +139,3 @@ export async function generateStandaloneHtml(project: SiteProject) {
   });
 }
 
-export function slugify(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'site-medico';
-}
-
-export function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
-
-export function downloadFile(content: string, filename: string, type: string) {
-  downloadBlob(new Blob([content], { type }), filename);
-}

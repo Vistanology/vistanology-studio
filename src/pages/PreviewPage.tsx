@@ -12,7 +12,7 @@ export function PreviewPage() {
       <div className="editor-not-found">
         <h1>Prévia indisponível.</h1>
         <p>O projeto não foi encontrado neste navegador.</p>
-        <Link className="button button--primary" to="/">Voltar ao Studio</Link>
+        <Link className="button button--primary" to="/medical">Voltar ao Medical Studio</Link>
       </div>
     );
   }

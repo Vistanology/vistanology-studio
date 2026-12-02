@@ -8,6 +8,7 @@ type SeoProps = {
   image?: string;
   schema?: Record<string, unknown>;
   noIndex?: boolean;
+  brand?: string;
 };
 
 const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -21,9 +22,9 @@ function setMeta(selector: string, attributes: Record<string, string>) {
   Object.entries(attributes).forEach(([name, value]) => element?.setAttribute(name, value));
 }
 
-export function Seo({ title, description, path, image = publicAsset('/images/anatomy/heart.jpg'), schema, noIndex = false }: SeoProps) {
+export function Seo({ title, description, path, image = publicAsset('/images/anatomy/heart.jpg'), schema, noIndex = false, brand = 'Vistanology Medical Studio' }: SeoProps) {
   useEffect(() => {
-    const fullTitle = `${title} — Vistanology Medical Studio`;
+    const fullTitle = `${title} — ${brand}`;
     document.title = fullTitle;
     setMeta('meta[name="description"]', { name: 'description', content: description });
     setMeta('meta[property="og:title"]', { property: 'og:title', content: fullTitle });
@@ -52,7 +53,7 @@ export function Seo({ title, description, path, image = publicAsset('/images/ana
       script.textContent = JSON.stringify(schema);
       document.head.appendChild(script);
     }
-  }, [title, description, path, image, schema, noIndex]);
+  }, [title, description, path, image, schema, noIndex, brand]);
 
   return null;
 }

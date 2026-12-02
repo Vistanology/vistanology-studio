@@ -4,10 +4,11 @@ import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { Logo } from './Logo';
 
 const navigation = [
-  { to: '/#modelos', label: 'Modelos' },
-  { to: '/#especialidades', label: 'Especialidades' },
+  { to: '/', label: 'Studios' },
+  { to: '/#areas', label: 'Áreas' },
+  { to: '/medical#modelos', label: 'Modelos' },
+  { to: '/medical#especialidades', label: 'Especialidades' },
   { to: '/sistemas/agenda-contratos', label: 'Sistemas' },
-  { to: '/#contato-social', label: 'Contato social' },
   { to: '/#projetos', label: 'Meus projetos' },
 ];
 
@@ -47,7 +48,7 @@ export function Header() {
             {navigation.map((item) => <Link key={item.to} to={item.to} onClick={() => setOpen(false)}>{item.label}</Link>)}
             <Link to="/editor/novo" onClick={() => setOpen(false)}>Criar novo site</Link>
           </nav>
-          <div className="mobile-menu__footer"><p>Seu estúdio de sites médicos.</p><span>Escolha. Personalize. Exporte.</span></div>
+          <div className="mobile-menu__footer"><p>Seu universo de produtos digitais.</p><span>Escolha. Personalize. Exporte.</span></div>
         </div>
       </dialog>
     </header>

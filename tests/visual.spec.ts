@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 
 const previews = [
-  ['/', 'home'],
+  ['/', 'studio-hub'],
+  ['/medical', 'medical-home'],
   ['/editor/novo?template=editorial&especialidade=dermatologia', 'editor'],
   ['/sistemas/agenda-contratos', 'commercial-overview'],
   ['/sistemas/agenda-contratos/agenda', 'commercial-agenda'],
@@ -26,6 +27,36 @@ for (const [route, name] of previews) {
     });
   });
 }
+
+test('captures the project review dialog for visual review', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/editor/novo?template=editorial&especialidade=cardiologia');
+  await expect(page.getByLabel('Nome do profissional')).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ver revisão' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({
+    path: resolve('.research/visual', `${testInfo.project.name}-studio-review.png`),
+    fullPage: false,
+    animations: 'disabled',
+  });
+});
+
+test('captures the version history dialog for visual review', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/editor/novo?template=editorial&especialidade=cardiologia');
+  await expect(page.getByLabel('Nome do profissional')).toBeVisible();
+  await page.getByRole('button', { name: 'Histórico de versões' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Versões do projeto' });
+  await dialog.getByLabel('Nome da versão').fill('Antes da revisão visual');
+  await dialog.getByRole('button', { name: 'Salvar versão', exact: true }).click();
+  await expect(dialog.getByText('Antes da revisão visual', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: resolve('.research/visual', `${testInfo.project.name}-version-history.png`),
+    fullPage: false,
+    animations: 'disabled',
+  });
+});
 
 test('captures a generated client website for visual review', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

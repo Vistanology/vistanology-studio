@@ -4,6 +4,7 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { RouteEffects } from './components/RouteEffects';
 
+const StudioHubPage = lazy(() => import('./pages/StudioHubPage').then((module) => ({ default: module.StudioHubPage })));
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
 const EditorPage = lazy(() => import('./pages/EditorPage').then((module) => ({ default: module.EditorPage })));
 const PreviewPage = lazy(() => import('./pages/PreviewPage').then((module) => ({ default: module.PreviewPage })));
@@ -39,7 +40,8 @@ function Application() {
       <main id="conteudo" tabIndex={-1} className={immersive ? 'immersive-main' : undefined}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<StudioHubPage />} />
+            <Route path="/medical" element={<HomePage />} />
             <Route path="/editor/:projectId" element={<EditorPage />} />
             <Route path="/preview/:projectId" element={<PreviewPage />} />
             <Route path="/creditos" element={<CreditsPage />} />
@@ -48,14 +50,14 @@ function Application() {
             <Route path="/sistemas/agenda-contratos/:view" element={<CommercialPage />} />
             <Route path="/agendar" element={<BookingPage />} />
             <Route path="/contrato/:id" element={<ContractAcceptancePage />} />
-            <Route path="/demos" element={<Navigate to="/" replace />} />
-            <Route path="/demos/:specialty" element={<Navigate to="/" replace />} />
-            <Route path="/studio" element={<Navigate to="/editor/novo" replace />} />
+            <Route path="/demos" element={<Navigate to="/medical" replace />} />
+            <Route path="/demos/:specialty" element={<Navigate to="/medical" replace />} />
+            <Route path="/studio" element={<Navigate to="/medical" replace />} />
             <Route path="/sobre" element={<Navigate to="/" replace />} />
-            <Route path="/metodologia" element={<Navigate to="/" replace />} />
-            <Route path="/recursos" element={<Navigate to="/" replace />} />
-            <Route path="/planos" element={<Navigate to="/" replace />} />
-            <Route path="/contato" element={<Navigate to="/" replace />} />
+            <Route path="/metodologia" element={<Navigate to="/medical" replace />} />
+            <Route path="/recursos" element={<Navigate to="/medical" replace />} />
+            <Route path="/planos" element={<Navigate to="/medical" replace />} />
+            <Route path="/contato" element={<Navigate to="/medical#contato-social" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

@@ -6,8 +6,8 @@ const groups = [
   {
     title: 'Studio',
     links: [
-      { to: '/#modelos', label: 'Modelos de landing' },
-      { to: '/#especialidades', label: 'Especialidades' },
+      { to: '/medical#modelos', label: 'Modelos de landing' },
+      { to: '/medical#especialidades', label: 'Especialidades' },
       { to: '/#projetos', label: 'Meus projetos' },
     ],
   },
@@ -15,7 +15,7 @@ const groups = [
     title: 'Começar',
     links: [
       { to: '/editor/novo', label: 'Criar um site' },
-      { to: '/#como-funciona', label: 'Como funciona' },
+      { to: '/medical#como-funciona', label: 'Como funciona' },
       { to: '/sistemas/agenda-contratos', label: 'Agenda & Contratos' },
     ],
   },
@@ -34,7 +34,7 @@ export function Footer() {
       <div className="container site-footer__grid">
         <div className="site-footer__brand">
           <Logo light />
-          <p>Uma base bem feita para cada médico apresentar seu trabalho com clareza.</p>
+          <p>Studios e sistemas digitais para profissionais apresentarem seu trabalho com clareza.</p>
           <Link className="text-link text-link--light" to="/editor/novo">Começar um site <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
         {groups.map((group) => (
@@ -45,7 +45,7 @@ export function Footer() {
         ))}
       </div>
       <div className="container site-footer__bottom">
-        <p>© {new Date().getFullYear()} Vistanology Medical Studio.</p>
+        <p>© {new Date().getFullYear()} Vistanology Studios.</p>
         <p>Projetos são salvos localmente neste navegador. Exporte o arquivo editável para manter uma cópia.</p>
       </div>
     </footer>

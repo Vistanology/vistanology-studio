@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { publicRoutes } from '../src/lib/publicRoutes';
 
+const headings: Record<(typeof publicRoutes)[number], RegExp> = {
+  '/': /Escolha o seu/,
+  '/medical': /Seu próximo site de saúde/,
+  '/creditos': /Créditos, fontes/,
+  '/privacidade': /Seus projetos ficam no seu navegador/,
+};
 const routes = [
-  ['/', /Seu próximo site de saúde/],
-  ['/creditos', /Créditos, fontes/],
-  ['/privacidade', /Seus projetos ficam no seu navegador/],
-  ['/rota-inexistente', /Este caminho/],
-] as const;
+  ...publicRoutes.map((route) => [route, headings[route]] as const),
+  ['/rota-inexistente', /Este caminho/] as const,
+];
 
 for (const [route, heading] of routes) {
   test(`renders ${route} without runtime errors or horizontal overflow`, async ({ page }) => {
@@ -24,13 +29,22 @@ for (const [route, heading] of routes) {
   });
 }
 
-for (const route of ['/demos', '/demos/cardiologia', '/sobre', '/metodologia', '/recursos', '/planos', '/contato']) {
+for (const route of ['/demos', '/demos/cardiologia', '/metodologia', '/recursos', '/planos']) {
   test(`redirects legacy route ${route} to the studio library`, async ({ page }) => {
     await page.goto(route);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/medical$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Seu próximo site de saúde');
   });
 }
+
+test('redirects legacy contact and about routes to the central hub', async ({ page }) => {
+  await page.goto('/sobre');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Escolha o seu');
+  await page.goto('/contato');
+  await expect(page).toHaveURL(/\/medical#contato-social$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Seu próximo site de saúde');
+});
 
 test('creates, edits and previews a project without runtime errors', async ({ page }) => {
   const errors: string[] = [];

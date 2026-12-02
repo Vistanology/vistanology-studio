@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, Compass, Handshake, Lightbulb, LockKeyhole, Mail, Video } from 'lucide-react';
-import { addDays, formatCommercialDate, meetingServices, toDateKey, type CommercialMeeting } from '../data/commercial';
+import { addDays, formatCommercialDate, fromDateKey, isBookingSlotInFuture, meetingServices, toDateKey, type CommercialMeeting } from '../data/commercial';
 import { loadCommercialData, saveCommercialData } from '../lib/commercialStorage';
 import { Seo } from '../components/Seo';
 
@@ -30,6 +30,7 @@ export function BookingPage() {
   const [error, setError] = useState('');
   const [meetings, setMeetings] = useState<CommercialMeeting[]>(() => loadCommercialData().meetings);
   const service = meetingServices.find((item) => item.id === serviceId);
+  const now = new Date();
 
   const dates = useMemo(() => {
     const result: string[] = [];
@@ -51,8 +52,15 @@ export function BookingPage() {
     const phone = String(form.get('phone') ?? '').trim();
     const company = String(form.get('company') ?? '').trim();
     const notes = String(form.get('notes') ?? '').trim();
-    const data = loadCommercialData();
 
+    if (!isBookingSlotInFuture(date, time, service.duration)) {
+      setError('Este horário não está mais no futuro. Escolha outro horário para continuar.');
+      setTime('');
+      setStep(1);
+      return;
+    }
+
+    const data = loadCommercialData();
     if (data.meetings.some((meeting) => overlaps(meeting, date, time, service.duration))) {
       setError('Este horário acabou de ser ocupado. Escolha outro horário para continuar.');
       setStep(1);
@@ -178,7 +186,8 @@ export function BookingPage() {
                     <p>Horários indisponíveis consideram os compromissos já registrados nesta demonstração.</p>
                     <div className="booking-dates" aria-label="Escolha a data">
                       {dates.map((item) => {
-                        const parsed = new Date(`${item}T12:00:00`);
+                        const parsed = fromDateKey(item);
+                        parsed.setHours(12, 0, 0, 0);
                         return (
                           <button key={item} type="button" className={`booking-date${date === item ? ' is-selected' : ''}`} aria-pressed={date === item} onClick={() => { setDate(item); setTime(''); }}>
                             <small>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(parsed).replace('.', '')}</small>
@@ -194,11 +203,13 @@ export function BookingPage() {
                         <div className="booking-times">
                           {times.map((item) => {
                             const occupied = meetings.some((meeting) => overlaps(meeting, date, item, service?.duration ?? 30));
-                            return <button key={item} type="button" className={`booking-time${time === item ? ' is-selected' : ''}`} disabled={occupied} aria-pressed={time === item} onClick={() => setTime(item)}>{item}</button>;
+                            const past = !isBookingSlotInFuture(date, item, service?.duration ?? 30, now);
+                            return <button key={item} type="button" className={`booking-time${time === item ? ' is-selected' : ''}`} disabled={occupied || past} aria-pressed={time === item} onClick={() => setTime(item)}>{item}</button>;
                           })}
                         </div>
                       </div>
                     )}
+                    {error && <p className="booking-error" role="alert">{error}</p>}
                     <div className="booking-card__actions">
                       <button className="button button--ghost button--small" type="button" onClick={() => setStep(0)}><ArrowLeft size={15} aria-hidden="true" /> Voltar</button>
                       <button className="button button--small" type="button" disabled={!time} onClick={() => setStep(2)}>Continuar <ArrowRight size={15} aria-hidden="true" /></button>

@@ -15,7 +15,7 @@ export function PrivacyPage() {
       <section className="section privacy-section">
         <div className="container privacy-content">
           <article>
-            <span>01</span><div><h2>Projetos e contatos</h2><p>Nome do profissional, textos, cores, serviços e dados de contato são salvos no armazenamento local do navegador. Eles não são transmitidos para um servidor pelo Studio. Limpar os dados do site ou usar outro navegador remove o acesso a esses projetos.</p></div>
+            <span>01</span><div><h2>Projetos, versões e contatos</h2><p>Nome do profissional, textos, cores, serviços, dados de contato e as versões salvas no histórico ficam no armazenamento local do navegador. Eles não são transmitidos para um servidor pelo Studio. Limpar os dados do site ou usar outro navegador remove o acesso aos projetos e às suas versões.</p></div>
           </article>
           <article>
             <span>02</span><div><h2>Fotos enviadas</h2><p>A imagem escolhida é redimensionada e convertida localmente no dispositivo antes de ser incorporada ao projeto. Use apenas fotografias que você tenha autorização para utilizar e evite imagens que identifiquem pacientes.</p></div>

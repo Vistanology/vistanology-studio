@@ -10,7 +10,7 @@ import {
   type MeetingStatus,
 } from '../data/commercial';
 
-const STORAGE_KEY = 'vistanology-commercial-v1';
+export const COMMERCIAL_STORAGE_KEY = 'vistanology-commercial-v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -90,17 +90,30 @@ function parseCommercialData(value: unknown): CommercialData | undefined {
   const meetings = value.meetings.map(parseMeeting);
   const contracts = value.contracts.map(parseContract);
   if (clients.some((item) => !item) || meetings.some((item) => !item) || contracts.some((item) => !item)) return undefined;
+  const contractSequences: Record<string, number> = {};
+  if (isRecord(value.contractSequences)) {
+    for (const [year, sequence] of Object.entries(value.contractSequences)) {
+      if (/^\d{4}$/.test(year) && typeof sequence === 'number' && Number.isInteger(sequence) && sequence >= 0) contractSequences[year] = sequence;
+    }
+  }
+  for (const contract of contracts as CommercialContract[]) {
+    const match = /^VST-(\d{4})-(\d+)$/.exec(contract.number);
+    if (!match) continue;
+    const sequence = Number(match[2]);
+    contractSequences[match[1]] = Math.max(contractSequences[match[1]] ?? 0, sequence);
+  }
   return {
     clients: clients as CommercialClient[],
     meetings: meetings as CommercialMeeting[],
     contracts: contracts as CommercialContract[],
+    contractSequences,
   };
 }
 
 export function loadCommercialData(): CommercialData {
   if (typeof window === 'undefined') return createDemoCommercialData();
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(COMMERCIAL_STORAGE_KEY);
     if (!stored) return createDemoCommercialData();
     return parseCommercialData(JSON.parse(stored) as unknown) ?? createDemoCommercialData();
   } catch {
@@ -111,7 +124,7 @@ export function loadCommercialData(): CommercialData {
 export function saveCommercialData(data: CommercialData) {
   if (typeof window === 'undefined') return false;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    window.localStorage.setItem(COMMERCIAL_STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;

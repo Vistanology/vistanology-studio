@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '../data/studio';
-import { generateSiteDocument, generateStandaloneHtml, slugify } from './exportSite';
+import { generateSiteDocument, generateStandaloneHtml } from './exportSite';
+import { slugify } from './sitePresentation';
 
 describe('website export', () => {
   beforeEach(() => {
@@ -22,13 +23,44 @@ describe('website export', () => {
     expect(html).toContain('generated-site--editorial');
   });
 
-  it('normalizes WhatsApp links and encodes Instagram handles', () => {
+  it('shows an editing placeholder instead of an empty contact card', () => {
+    const project = createProject();
+    project.contact = { ...project.contact, whatsapp: '', phone: '', email: '', address: '', instagram: '' };
+    const html = generateSiteDocument(project);
+    expect(html).toContain('<small>Contato</small><strong>Informações de contato em edição</strong>');
+  });
+
+  it('normalizes WhatsApp links and Instagram handles or profile URLs', () => {
     const project = createProject('clinical', 'dermatologia');
     project.contact.whatsapp = '+55 (11) 99999-1234';
     project.contact.instagram = '@ana.ribeiro';
     const html = generateSiteDocument(project);
     expect(html).toContain('https://wa.me/5511999991234');
     expect(html).toContain('https://www.instagram.com/ana.ribeiro/');
+
+    project.contact.instagram = 'https://www.instagram.com/ana.ribeiro/';
+    const urlHtml = generateSiteDocument(project);
+    expect(urlHtml).toContain('"sameAs":["https://www.instagram.com/ana.ribeiro/"]');
+    expect(urlHtml).not.toContain('instagram.com/https');
+  });
+
+  it('omits invalid phone values from structured data', () => {
+    const project = createProject();
+    project.contact = { ...project.contact, phone: 'abc', whatsapp: '' };
+    const html = generateSiteDocument(project);
+
+    expect(html).not.toContain('"telephone":"abc"');
+    expect(html).not.toContain('href="tel:abc"');
+  });
+
+  it('exports the selected composition and hides the hero badge when disabled', () => {
+    const project = createProject('impact', 'cardiologia');
+    project.appearance = { heroLayout: 'center', photoShape: 'square', serviceStyle: 'list', showHeroBadge: false };
+    const html = generateSiteDocument(project);
+    expect(html).toContain('gs-hero--center');
+    expect(html).toContain('gs-photo--square');
+    expect(html).toContain('gs-services--list');
+    expect(html).not.toContain('<div class="gs-hero__badge">');
   });
 
   it('creates a self-contained document when the photo is already embedded', async () => {
